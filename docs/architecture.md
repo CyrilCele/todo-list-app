@@ -1,12 +1,12 @@
-# Architecture v1.0 — To-Do List Application
+# Architecture v1.1 — To-Do List Application
 
-**Status:** Approved and frozen  
-**Version:** 1.0  
-**Hosting:** Render  
-**Repository:** Private GitHub repository  
-**Backend:** Django 5.2 LTS + Django REST Framework  
-**Frontend:** Vanilla HTML, CSS, and JavaScript  
-**Database:** PostgreSQL
+**Status:** Approved, amended to v1.1
+**Version:** 1.0
+**Hosting:** PythonAnywhere
+**Repository:** Public GitHub repository
+**Backend:** Django 5.2 LTS + Django REST Framework
+**Frontend:** Vanilla HTML, CSS, and JavaScript
+**Database:** SQLite
 
 ## 1. Architectural approach
 
@@ -26,14 +26,14 @@ This keeps the application straightforward to develop, test, secure, and deploy.
 | Dependency management | uv                                |
 | Backend framework     | Django 5.2 LTS                    |
 | API                   | Django REST Framework             |
-| Database              | PostgreSQL                        |
+| Database              | SQLite                            |
 | Frontend              | HTML5, CSS3, Vanilla JavaScript   |
 | Authentication        | Django session authentication     |
-| Local environment     | Git Bash, uv, Docker Compose      |
-| Production hosting    | Render                            |
-| Production database   | Render PostgreSQL                 |
-| Containerization      | Docker                            |
-| Version control       | Git and private GitHub repository |
+| Local environment     | Git Bash and uv                   |
+| Production hosting    | PythonAnywhere                    |
+| Production database   | SQLite                            |
+| Containerization      | Not required for production       |
+| Version control       | Git and public GitHub repository |
 | CI                    | GitHub Actions                    |
 | Code quality          | Ruff                              |
 | Testing               | pytest, pytest-django, coverage   |
@@ -199,7 +199,7 @@ Settings are separated into:
 
 Environment-specific values must not be hardcoded into source files. `.env.example` documents required variables; `.env` is local-only and must never be committed.
 
-PostgreSQL is used for both local development and production. SQLite is not the target application database.
+SQLite is used for both local development and production. The database file must be stored on persistent storage and included in a regular backup process.
 
 ## 9. Testing and quality
 
@@ -227,13 +227,13 @@ The CI pipeline will:
 2. Set up the pinned Python version and uv.
 3. Install dependencies from the lockfile.
 4. Run Ruff checks.
-5. Start or connect to a PostgreSQL test service.
+5. Run Django checks and automated tests against SQLite.
 6. Run Django checks and automated tests.
-7. Verify the production image can build.
+7. Verify the production configuration passes validation.
 
 ### Continuous deployment
 
-Production deployment will be configured for Render.
+Production deployment will be configured for PythonAnywhere using Django's WSGI interface.
 
 The intended flow is:
 
@@ -243,7 +243,7 @@ The intended flow is:
 4. Database migrations are applied as part of the controlled release process.
 5. A health check verifies the deployment.
 
-The exact Render deployment mechanism and secrets will be documented in `docs/deployment.md` when configured. `.github/workflows/deploy.yml` is reserved for that integration.
+The PythonAnywhere deployment procedure and production configuration will be documented in `docs/deployment.md`.
 
 ## 11. Git workflow
 

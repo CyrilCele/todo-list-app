@@ -1,6 +1,6 @@
 # To-Do List Application
 
-A responsive, multi-user To-Do List web application built with **Python, Django, Django REST Framework, Vanilla HTML/CSS/JavaScript, and PostgreSQL**.
+A responsive, multi-user To-Do List web application built with **Python, Django, Django REST Framework, Vanilla HTML/CSS/JavaScript, and SQLite**.
 
 This repository is maintained by a team of four developers.
 
@@ -43,13 +43,13 @@ This restriction must be enforced by the Django backend through server-side quer
 | Backend framework      | Django 5.2 LTS                  |
 | REST API               | Django REST Framework           |
 | Frontend               | HTML5, CSS3, Vanilla JavaScript |
-| Database               | PostgreSQL                      |
+| Database               | SQLite                      |
 | Authentication         | Django session authentication   |
 | Dependency management  | uv                              |
-| Local environment      | Git Bash, uv, Docker Compose    |
-| Production hosting     | Render                          |
-| Production database    | Render PostgreSQL               |
-| Containerization       | Docker                          |
+| Local environment      | Git Bash, uv                    |
+| Production hosting     | PythonAnywhere                          |
+| Production database    | PythonAnywhere SQLite               |
+| Containerization       | Not required                     |
 | Version control        | Git                             |
 | Remote repository      | Public GitHub repository        |
 | Continuous integration | GitHub Actions                  |
@@ -184,7 +184,6 @@ Every developer must have the following installed:
 - GitHub CLI (`gh`)
 - Python 3.13
 - uv
-- Docker Desktop
 - Access to the public GitHub repository
 
 Verify the installations:
@@ -194,7 +193,6 @@ git --version
 gh --version
 python --version
 uv --version
-docker --version
 ```
 
 ### Installing uv
@@ -380,7 +378,7 @@ Use `uv add`, `uv remove`, `uv sync`, and `uv run` so that dependency changes re
 
 ## 6. Cloning the Repository
 
-Each developer should clone the private repository onto their own computer.
+Each developer should clone the public repository onto their own computer.
 
 ```bash
 git clone <REPOSITORY-URL>
@@ -411,7 +409,7 @@ The exact local startup procedure will be maintained in:
 
 [docs/development.md](docs/development.md)
 
-The application will use Docker Compose for the local PostgreSQL database and Django for the application server.
+The application will use Django with SQLite for local development; Docker is not required for the application server.
 
 ---
 
@@ -765,20 +763,17 @@ Every developer must follow these rules:
 
 GitHub Actions will run on pushes and pull requests.
 
-The CI workflow will:
+The current CI workflow:
 
-1. Check out the repository.
-2. Set up the pinned Python version and uv.
-3. Install dependencies using the lockfile.
-4. Run Ruff checks.
-5. Start or connect to PostgreSQL.
-6. Run Django checks.
-7. Execute automated tests.
-8. Verify that the production Docker image builds.
+1. Checks out the repository.
+2. Sets up the pinned Python version and uv.
+3. Installs dependencies using the committed lockfile.
+4. Runs Ruff lint checks.
+5. Verifies Ruff formatting.
 
 ### Continuous Deployment
 
-Render is the potential production hosting platform.
+PythonAnywhere is the selected production hosting platform.
 
 The intended production flow is:
 
@@ -803,7 +798,7 @@ Do not independently modify production configuration or run production migration
 | `README.md`            | Developer onboarding and collaboration          |
 | `docs/architecture.md` | Approved architecture and technical boundaries  |
 | `docs/development.md`  | Local setup, database, and development commands |
-| `docs/deployment.md`   | Render deployment and production operations     |
+| `docs/deployment.md`   | PythonAnywhere deployment and production operations     |
 
 Documentation must be kept current as the implementation develops.
 
