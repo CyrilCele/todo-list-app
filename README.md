@@ -51,7 +51,7 @@ This restriction must be enforced by the Django backend through server-side quer
 | Production database    | Render PostgreSQL               |
 | Containerization       | Docker                          |
 | Version control        | Git                             |
-| Remote repository      | Public GitHub repository       |
+| Remote repository      | Public GitHub repository        |
 | Continuous integration | GitHub Actions                  |
 | Code quality           | Ruff                            |
 | Testing                | pytest, pytest-django, coverage |
@@ -623,53 +623,75 @@ If a conflict involves another developer's changes, communicate with that develo
 
 ## 9. Main Branch Protection Policy
 
-This repository is publicly accessible. GitHub Free supports branch protection for public repositories. However, making the repository public does not automatically protect `main`; the repository owner must configure and verify the protection rule in GitHub. The same protection requirements apply to all developers, including the repository owner.
+The repository is publicly accessible. GitHub Free supports branch protection for public repositories.
 
-The `main` branch is protected.
+The `main` branch is protected by GitHub branch protection rules. These rules apply to all four developers, including the repository owner and administrators.
 
-**No direct pushes, direct commits, force pushes, or deletion of `main` are permitted.**
+Direct pushes to `main` are prohibited. All changes must be submitted through pull requests.
 
-This policy applies equally to:
+### Active GitHub protection settings
 
-- Developer 1.
-- Developer 2.
-- Developer 3.
-- Developer 4.
-- Repository owner and administrators.
+| Protection                                          | Configuration |
+| --------------------------------------------------- | ------------- |
+| Require pull requests before merging                | Enabled       |
+| Required approving reviews                          | At least 1    |
+| Dismiss stale approvals                             | Enabled       |
+| Require approval of the latest push by someone else | Enabled       |
+| Require conversation resolution                     | Enabled       |
+| Enforce protection for administrators               | Enabled       |
+| Allow force pushes                                  | Disabled      |
+| Allow branch deletion                               | Disabled      |
 
-### Required GitHub settings
+### Additional protections to configure
 
-Configure a GitHub branch protection rule or repository ruleset targeting `main`.
+The following protections are not yet active and must be configured after the CI workflow is established:
 
-| Protection                      | Required configuration        |
-| ------------------------------- | ----------------------------- |
-| Pull request before merging     | Enabled                       |
-| Required approvals              | At least 1                    |
-| Dismiss stale approvals         | Enabled                       |
-| Require conversation resolution | Enabled                       |
-| Required status checks          | Enabled after CI is available |
-| Require up-to-date branches     | Enabled once CI supports it   |
-| Block force pushes              | Enabled                       |
-| Block branch deletion           | Enabled                       |
-| Bypass list                     | Empty                         |
+- Require the CI status check to pass before merging.
+- Require branches to be up to date before merging, once the CI workflow supports this requirement.
 
-The rule must apply to administrators.
+### Developer workflow
 
-Do not grant the repository owner or any developer permission to bypass these protections.
+1. Update your local `main` branch.
+2. Create a short-lived working branch.
+3. Make and commit changes on that branch.
+4. Push the branch to GitHub.
+5. Open a pull request targeting `main`.
+6. Request an approval from another developer.
+7. Address review feedback.
+8. Ensure all required checks pass.
+9. Merge the pull request after approval.
 
-### How to configure it
+### Example commands
 
-1. Open the repository on GitHub.
-2. Go to **Settings**.
-3. Open **Branches** or **Rules → Rulesets**.
-4. Create a rule targeting `main`.
-5. Enable the protections above.
-6. Save the rule.
-7. Verify that a direct push to `main` is rejected.
+```bash
+git switch main
+git pull origin main
 
-GitHub may display slightly different settings depending on the protection mechanism being used.
+git switch -c feature/your-feature-name
 
-**Important:** The README describes the policy; the GitHub rule enforces it. We must verify the rule before the team starts normal feature development.
+git add .
+git commit -m "feat: describe your change"
+
+git push -u origin feature/your-feature-name
+```
+
+After the pull request has been merged:
+
+```bash
+git switch main
+git pull origin main
+```
+
+### Important rules
+
+- Never push directly to `main`.
+- Never force-push to `main`.
+- Never delete the protected `main` branch.
+- Do not approve your own pull request.
+- Do not bypass the review requirements.
+- Architectural changes must be discussed and approved before implementation.
+
+The README documents the team's policy. GitHub branch protection is responsible for enforcing the applicable rules.
 
 ---
 
