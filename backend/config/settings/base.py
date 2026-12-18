@@ -101,3 +101,4 @@ INSTALLED_APPS += [
 ]
 
 # The custom User model must be implemented before the first migration.
+AUTH_USER_MODEL = "accounts.User"
