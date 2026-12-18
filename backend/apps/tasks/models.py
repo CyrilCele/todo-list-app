@@ -19,7 +19,7 @@ class Task(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["is_completed", "created_at", "id"]
+        ordering = ("is_completed", "created_at", "id")
 
     def __str__(self):
         return self.text
