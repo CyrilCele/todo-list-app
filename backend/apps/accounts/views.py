@@ -20,7 +20,7 @@ BAD_CREDENTIALS_MESSAGE = "Incorrect email or password."
 # opt in to Django's CSRF protection explicitly (section 6.3).
 @method_decorator(csrf_protect, name="dispatch")
 class RegisterView(APIView):
-    """POST /api/register - create an account and sign the new user in."""
+    """POST /api/v1/auth/register/ - create an account and sign the new user in."""
 
     authentication_classes = ()
     permission_classes = (AllowAny,)
@@ -51,7 +51,7 @@ class RegisterView(APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
-    """POST /api/login - verify credentials and start a session."""
+    """POST /api/v1/auth/login/ - verify credentials and start a session."""
 
     authentication_classes = ()
     permission_classes = (AllowAny,)
@@ -78,7 +78,7 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
-    """POST /api/logout - end the session. Signed-out callers get 401."""
+    """POST /api/v1/auth/logout/ - end the session. Signed-out callers get 401."""
 
     permission_classes = (IsAuthenticated,)
 
@@ -88,10 +88,10 @@ class LogoutView(APIView):
 
 
 # ensure_csrf_cookie guarantees the browser has a csrftoken cookie after the first
-# /api/me call, even if an HTML page forgot to render {% csrf_token %}.
+# /api/v1/auth/me/ call, even if an HTML page forgot to render {% csrf_token %}.
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class MeView(APIView):
-    """GET /api/me - lets the frontend ask "am I signed in?" (never returns 401)."""
+    """GET /api/v1/auth/me/ - lets the frontend ask "am I signed in?" (never returns 401)."""
 
     permission_classes = (AllowAny,)
 

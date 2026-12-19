@@ -104,9 +104,6 @@ INSTALLED_APPS += [
 AUTH_USER_MODEL = "accounts.User"
 
 # --- Session cookies and CSRF (requirements doc, section 6.3) ---
-# Set COOKIE_SECURE=false in your local .env only. Production must use true.
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").lower() == "true"
-
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = True

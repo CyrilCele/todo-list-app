@@ -6,10 +6,10 @@ pytestmark = pytest.mark.django_db
 
 User = get_user_model()
 
-REGISTER_URL = "/api/register"
-LOGIN_URL = "/api/login"
-LOGOUT_URL = "/api/logout"
-ME_URL = "/api/me"
+REGISTER_URL = "/api/v1/auth/register/"
+LOGIN_URL = "/api/v1/auth/login/"
+LOGOUT_URL = "/api/v1/auth/logout/"
+ME_URL = "/api/v1/auth/me/"
 
 EMAIL = "zee@example.com"
 PASSWORD = "correct-horse-battery"
@@ -41,7 +41,7 @@ def user():
 def csrf_headers(client):
     """Header a browser would send, using the csrftoken cookie the server set."""
     if "csrftoken" not in client.cookies:
-        client.get(ME_URL)  # /api/me sets the csrftoken cookie
+        client.get(ME_URL)  # The endpoint sets the csrftoken cookie
     return {"HTTP_X_CSRFTOKEN": client.cookies["csrftoken"].value}
 
 
