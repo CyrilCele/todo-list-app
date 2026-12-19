@@ -146,22 +146,131 @@
         }
     });
 
+    function updateReorderControls() {
+        getListCards().forEach((card, index, cards) => {
+            let controls = card.querySelector(".list-reorder-controls");
+
+            if (!rearranging) {
+                controls?.remove();
+                card.draggable = false;
+                card.classList.remove("rearranging");
+                return;
+            }
+
+            card.draggable = true;
+            card.classList.add("rearranging");
+
+            if (!controls) {
+                controls = document.createElement("div");
+                controls.className = "list-reorder-controls";
+                controls.setAttribute("role", "group");
+                controls.setAttribute("aria-label", "Reorder list");
+
+                const up = document.createElement("button");
+                up.type = "button";
+                up.className = "icon-btn";
+                up.dataset.listMove = "-1";
+                up.textContent = "↑";
+                up.setAttribute("aria-label", `Move ${card.querySelector(".list-open")?.textContent.trim()} earlier`);
+
+                const down = document.createElement("button");
+                down.type = "button";
+                down.className = "icon-btn";
+                down.dataset.listMove = "1";
+                down.textContent = "↓";
+                down.setAttribute("aria-label", `Move ${card.querySelector(".list-open")?.textContent.trim()} later`);
+
+                controls.append(up, down);
+                card.querySelector("header")?.prepend(controls);
+            }
+
+            const [up, down] = controls.querySelectorAll("button");
+            up.disabled = index === 0;
+            down.disabled = index === cards.length - 1;
+        });
+    }
+
+    async function persistListOrder(previousOrder = null) {
+        const listIds = getListCards().map((card) => Number(card.dataset.listId));
+
+        try {
+            await api.patch("/api/v1/lists/order/", { list_ids: listIds });
+            showFeedback("List order saved.");
+            updateReorderControls();
+            return true;
+        } catch (error) {
+            if (previousOrder) {
+                const cardsById = new Map(
+                    getListCards().map((card) => [Number(card.dataset.listId), card]),
+                );
+
+                previousOrder.forEach((id) => {
+                    const card = cardsById.get(id);
+                    if (card) grid.appendChild(card);
+                });
+
+                updateReorderControls();
+            }
+
+            showFeedback(error.message || "Unable to save the new list order.", true);
+            return false;
+        }
+    }
+
+    grid?.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-list-move]");
+
+        if (!button || !rearranging || saving) return;
+
+        const card = button.closest(".list-card");
+        const direction = Number(button.dataset.listMove);
+        const cards = getListCards();
+        const index = cards.indexOf(card);
+        const target = cards[index + direction];
+
+        if (!card || !target) return;
+
+        saving = true;
+        const previousOrder = cards.map((item) => Number(item.dataset.listId));
+
+        try {
+            if (direction < 0) {
+                grid.insertBefore(card, target);
+            } else {
+                grid.insertBefore(target, card);
+            }
+
+            updateReorderControls();
+            const saved = await persistListOrder(previousOrder);
+
+            if (saved) {
+                card.querySelector(
+                    direction < 0
+                        ? '[data-list-move="-1"]:not(:disabled)'
+                        : '[data-list-move="1"]:not(:disabled)',
+                )?.focus();
+            }
+        } finally {
+            saving = false;
+        }
+    });
+
     const rearrangeButton = document.getElementById("rearrange-lists");
 
     rearrangeButton?.addEventListener("click", () => {
         rearranging = !rearranging;
         rearrangeButton.setAttribute("aria-pressed", String(rearranging));
         rearrangeButton.classList.toggle("active", rearranging);
+        rearrangeButton.lastChild.textContent = rearranging
+            ? " Finish rearranging"
+            : " Rearrange";
 
-        getListCards().forEach((card) => {
-            card.draggable = rearranging;
-            card.classList.toggle("rearranging", rearranging);
-        });
-
-        rearrangeButton.lastChild.textContent = rearranging ? " Finish rearranging" : " Rearrange";
+        updateReorderControls();
     });
 
     if (grid) {
+        let dragStartOrder = null;
+
         grid.addEventListener("dragstart", (event) => {
             if (!rearranging) {
                 event.preventDefault();
@@ -171,6 +280,15 @@
             draggedCard = event.target.closest(".list-card");
 
             if (draggedCard) {
+                if (saving) {
+                    draggedCard = null;
+                    event.preventDefault();
+                    return;
+                }
+
+                dragStartOrder = getListCards().map(
+                    (card) => Number(card.dataset.listId),
+                );
                 draggedCard.classList.add("dragging");
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", draggedCard.dataset.listId);
@@ -196,14 +314,19 @@
             draggedCard.classList.remove("dragging");
             draggedCard = null;
 
-            const listIds = getListCards().map((card) => Number(card.dataset.listId));
+            const changed = dragStartOrder?.some(
+                (id, index) => getListCards()[index]?.dataset.listId !== String(id),
+            );
+            const previousOrder = dragStartOrder;
+            dragStartOrder = null;
 
+            if (!changed || saving) return;
+
+            saving = true;
             try {
-                await api.patch("/api/v1/lists/order/", { list_ids: listIds });
-                showFeedback("List order saved.");
-            } catch (error) {
-                showFeedback(error.message || "Unable to save the new list order.", true);
-                window.location.reload();
+                await persistListOrder(previousOrder);
+            } finally {
+                saving = false;
             }
         });
     }

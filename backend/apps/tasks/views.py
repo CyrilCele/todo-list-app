@@ -10,7 +10,11 @@ from rest_framework.views import APIView
 from apps.todo_lists.models import ToDoList
 
 from .models import Reminder, Task
-from .serializers import ReminderSerializer, TaskSerializer
+from .serializers import (
+    ReminderSerializer,
+    TaskSearchSerializer,
+    TaskSerializer,
+)
 
 
 class TaskParentListMixin:
@@ -115,3 +119,32 @@ class ReminderDetailView(TaskParentListMixin, APIView):
         reminder = get_object_or_404(Reminder, task=task)
         reminder.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TaskSearchView(APIView):
+    """Search tasks across all lists belonging to the authenticated user."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, *args, **kwargs):
+        query = request.query_params.get("q", "").strip()
+
+        if len(query) > 120:
+            return Response(
+                {"error": "Search queries cannot exceed 120 characters."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not query:
+            return Response([])
+
+        tasks = (
+            Task.objects.filter(
+                todo_list__user=request.user,
+                text__icontains=query,
+            )
+            .select_related("todo_list")
+            .order_by("is_completed", "-priority", "-created_at", "id")[:20]
+        )
+
+        return Response(TaskSearchSerializer(tasks, many=True).data)

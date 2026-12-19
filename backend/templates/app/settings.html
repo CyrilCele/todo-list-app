@@ -1,0 +1,49 @@
+{% extends "app/base_app.html" %}
+
+{% block title %}Settings – To-Do List App{% endblock %}
+
+{% block app_content %}
+<section class="page-head">
+    <div>
+        <h1>Settings</h1>
+        <p class="muted">Manage your account and notification preferences.</p>
+    </div>
+</section>
+
+<section class="card settings-card" aria-labelledby="account-heading">
+    <div>
+        <h2 id="account-heading">Account</h2>
+        <p class="muted">Your account details.</p>
+    </div>
+    <div class="account-setting">
+        <span class="muted">Name</span>
+        <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>
+    </div>
+    <div class="account-setting">
+        <span class="muted">Email address</span>
+        <strong>{{ request.user.email }}</strong>
+    </div>
+</section>
+
+<section class="card settings-card" aria-labelledby="notifications-heading">
+    <div>
+        <h2 id="notifications-heading">Notifications</h2>
+        <p class="muted">Choose how you want to receive task reminders.</p>
+    </div>
+
+    <label class="check" for="settings-push">
+        <input id="settings-push" type="checkbox">
+        Enable browser push notifications
+    </label>
+    <p class="muted notification-help" id="push-support-message">
+        Push notifications require browser permission and a supported browser.
+    </p>
+
+    <label class="check" for="settings-email">
+        <input id="settings-email" type="checkbox">
+        Enable email reminders
+    </label>
+
+    <p class="notice" id="settings-message" role="status" aria-live="polite"></p>
+</section>
+{% endblock %}

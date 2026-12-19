@@ -209,7 +209,7 @@ def deliver_reminder_push(reminder_id):
         {
             "title": "Task reminder",
             "body": task.text,
-            "url": "/app/",
+            "url": "/dashboard/",
             "tag": f"task-reminder-{task.pk}",
             "task_id": task.pk,
             "list_name": task.todo_list.name,

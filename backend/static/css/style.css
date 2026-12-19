@@ -85,6 +85,50 @@ body.is-auth, body.is-splash { background: url("../images/bg-desk.jpg") center b
 .search { position: relative; flex: 1; max-width: 480px; }
 .search .ico { position: absolute; left: 12px; top: 12px; color: var(--muted); }
 .search input { padding-left: 40px; border-color: transparent; background: var(--brand-soft); }
+
+.search-results {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    max-height: min(420px, 65vh);
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+.search-results[hidden] { display: none; }
+.search-results-heading, .search-message {
+    margin: 4px 8px 8px;
+    color: var(--muted);
+    font-size: .82rem;
+}
+.search-result {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    color: var(--ink);
+    text-decoration: none;
+}
+.search-result:hover, .search-result.is-active {
+    background: var(--brand-soft);
+}
+.search-result-title {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+.search-result-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--muted);
+    font-size: .78rem;
+}
+
 .spacer { flex: 1; }
 #menu-btn { display: none; }
 #content { max-width: 1120px; padding: 28px 4px 40px; }
@@ -341,3 +385,46 @@ input[type=datetime-local] { width: 100%; min-height: 44px; padding: 0 12px; bor
 .color-pick span { display: flex; align-items: center; gap: 10px; }
 .color-pick input { width: 56px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
 .color-pick code { color: var(--muted); font-size: .9rem; }
+
+
+/* ============ PERSISTENT ACCOUNT PREFERENCES ============ */
+.field-label { display: block; margin-bottom: 10px; font-size: .9rem; font-weight: 600; }
+.preference-card { gap: 18px; }
+.preference-current { font-size: .9rem; }
+.preference-current code { color: var(--brand-dark); font-weight: 700; }
+.preference-theme { padding-top: 14px; border-top: 1px solid var(--line); }
+.account-setting { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.notification-help { font-size: .88rem; }
+.notice.is-error { color: var(--danger); }
+.swatch:focus-visible { outline: 3px solid var(--brand); outline-offset: 4px; }
+@media (max-width: 600px) {
+    .preference-card { padding: 16px; }
+    .swatches { gap: 12px; }
+}
+
+
+/* Accessible list reordering controls */
+.list-reorder-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 8px;
+}
+.list-reorder-controls button {
+    font-size: 1.15rem;
+    line-height: 1;
+}
+.list-card.rearranging {
+    cursor: grab;
+}
+.list-card.dragging {
+    opacity: .55;
+    cursor: grabbing;
+}
+
+/* Highlight a task opened from global search. */
+.task:target {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+    scroll-margin-block: 2rem;
+}

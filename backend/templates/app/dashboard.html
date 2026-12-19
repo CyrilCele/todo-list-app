@@ -70,12 +70,18 @@
                 <h2>My Lists</h2>
                 <p class="muted">Your personal task collections.</p>
             </div>
+            {% if lists|length > 1 %}
+                <button class="btn" type="button" id="rearrange-lists" aria-pressed="false">
+                    <svg class="ico" aria-hidden="true"><use href="#i-grip"></use></svg>
+                    Rearrange
+                </button>
+            {% endif %}
         </div>
 
         {% if lists %}
-            <div class="grid">
+            <div class="grid" id="list-grid">
                 {% for todo_list in lists %}
-                    <article class="card list-card">
+                    <article class="card list-card" data-list-id="{{ todo_list.pk }}">
                         <header>
                             <span class="list-badge">
                                 <svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg>
@@ -134,4 +140,10 @@
         {% endif %}
     </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+{% load static %}
+<script src="{% static 'js/lists.js' %}" defer></script>
 {% endblock %}

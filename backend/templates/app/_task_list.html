@@ -5,8 +5,10 @@
         {% for task in tasks %}
             <li
                 class="card task{% if task.is_completed %} done{% endif %}{% if task.priority %} is-prio{% endif %}"
+                id="task-{{ task.pk }}"
                 data-task-id="{{ task.pk }}"
                 data-list-id="{{ task.todo_list_id }}"
+                tabindex="-1"
             >
                 <input
                     class="tick"

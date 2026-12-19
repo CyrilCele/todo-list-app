@@ -31,11 +31,11 @@
                 <svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>
                 Completed Tasks
             </a>
-            <a class="nav-item" href="#" aria-disabled="true">
+            <a class="nav-item" href="{% url 'preferences' %}">
                 <svg class="ico" aria-hidden="true"><use href="#i-palette"></use></svg>
                 Preferences
             </a>
-            <a class="nav-item" href="#" aria-disabled="true">
+            <a class="nav-item" href="{% url 'settings' %}">
                 <svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg>
                 Settings
             </a>
@@ -75,14 +75,35 @@
                 <svg class="ico" aria-hidden="true"><use href="#i-menu"></use></svg>
             </button>
 
-            <div class="search">
+            <div class="search" id="global-search">
                 <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
                 <input
+                    id="global-task-search"
                     type="search"
                     placeholder="Search tasks..."
                     aria-label="Search tasks"
-                    disabled
+                    aria-autocomplete="list"
+                    aria-controls="global-search-options"
+                    aria-expanded="false"
+                    autocomplete="off"
+                    maxlength="120"
+                    role="combobox"
                 >
+                <div class="search-results" id="global-search-results" hidden>
+                    <p class="search-results-heading" id="global-search-heading" hidden></p>
+                    <div
+                        id="global-search-options"
+                        role="listbox"
+                        aria-label="Task search results"
+                    ></div>
+                    <p
+                        class="search-message"
+                        id="global-search-status"
+                        role="status"
+                        aria-live="polite"
+                        hidden
+                    ></p>
+                </div>
             </div>
 
             <span class="spacer"></span>
@@ -131,10 +152,27 @@
         </div>
     </form>
 </dialog>
+
+<dialog id="task-delete-dialog" aria-labelledby="task-delete-title">
+    <div class="modal">
+        <h2 id="task-delete-title">Delete task?</h2>
+        <p id="task-delete-message"></p>
+        <p id="task-delete-feedback" class="form-msg" role="alert"></p>
+        <div class="actions">
+            <button type="button" class="btn" data-close-task-delete>Cancel</button>
+            <button type="button" class="btn danger" id="confirm-delete-task">
+                Delete task
+            </button>
+        </div>
+    </div>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
 <script src="{% static 'js/api.js' %}" defer></script>
 <script src="{% static 'js/app-shell.js' %}" defer></script>
+<script src="{% static 'js/search.js' %}" defer></script>
 <script src="{% static 'js/reminders.js' %}" defer></script>
+
+<script src="{% static 'js/preferences.js' %}" defer></script>
 {% endblock %}

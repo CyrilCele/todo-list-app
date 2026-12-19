@@ -633,3 +633,75 @@ class TestReminderAPI:
 
         assert response.status_code == 404
         assert Reminder.objects.count() == 0
+
+
+class TestTaskSearch:
+    url = "/api/v1/tasks/search/"
+
+    def test_search_matches_tasks_across_owned_lists(
+        self, api_client, todo_list, second_list
+    ):
+        first = Task.objects.create(todo_list=todo_list, text="Prepare weekly report")
+        second = Task.objects.create(
+            todo_list=second_list,
+            text="Review weekly report",
+            priority=True,
+        )
+        Task.objects.create(todo_list=todo_list, text="Buy groceries")
+
+        response = api_client.get(self.url, {"q": "weekly report"})
+
+        assert response.status_code == 200
+        assert {item["id"] for item in response.data} == {first.id, second.id}
+        result = next(item for item in response.data if item["id"] == second.id)
+        assert result["list_id"] == second_list.id
+        assert result["list_name"] == "Work"
+        assert result["priority"] is True
+
+    def test_search_is_case_insensitive(self, api_client, task):
+        response = api_client.get(self.url, {"q": "BUY MILK"})
+
+        assert response.status_code == 200
+        assert [item["id"] for item in response.data] == [task.id]
+
+    def test_search_does_not_expose_other_users_tasks(self, api_client, other_list):
+        private_task = Task.objects.create(
+            todo_list=other_list,
+            text="Confidential project",
+        )
+
+        response = api_client.get(self.url, {"q": "Confidential"})
+
+        assert response.status_code == 200
+        assert response.data == []
+        assert Task.objects.filter(pk=private_task.pk).exists()
+
+    def test_empty_search_returns_empty_array(self, api_client, task):
+        response = api_client.get(self.url, {"q": "   "})
+
+        assert response.status_code == 200
+        assert response.data == []
+
+    def test_search_limits_results_to_twenty(self, api_client, todo_list):
+        for number in range(25):
+            Task.objects.create(
+                todo_list=todo_list,
+                text=f"Matching task {number}",
+            )
+
+        response = api_client.get(self.url, {"q": "Matching"})
+
+        assert response.status_code == 200
+        assert len(response.data) == 20
+
+    def test_search_rejects_overlong_query(self, api_client):
+        response = api_client.get(self.url, {"q": "x" * 121})
+
+        assert response.status_code == 400
+
+    def test_search_requires_authentication(self):
+        from rest_framework.test import APIClient
+
+        response = APIClient().get(self.url, {"q": "task"})
+
+        assert response.status_code == 401
