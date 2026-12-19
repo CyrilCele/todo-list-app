@@ -131,3 +131,22 @@ class ReminderSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
+
+
+class TaskSearchSerializer(serializers.ModelSerializer):
+    """Expose task search results with their parent list information."""
+
+    list_id = serializers.IntegerField(source="todo_list_id", read_only=True)
+    list_name = serializers.CharField(source="todo_list.name", read_only=True)
+
+    class Meta:
+        model = Task
+        fields = (
+            "id",
+            "text",
+            "is_completed",
+            "priority",
+            "created_at",
+            "list_id",
+            "list_name",
+        )

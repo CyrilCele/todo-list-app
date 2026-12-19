@@ -1,0 +1,63 @@
+{% extends "app/base_app.html" %}
+
+{% block title %}Preferences – To-Do List App{% endblock %}
+
+{% block app_content %}
+<section class="page-head">
+    <div>
+        <h1>Preferences</h1>
+        <p class="muted">Personalise the appearance of your workspace.</p>
+    </div>
+</section>
+
+<section class="card settings-card preference-card" aria-labelledby="appearance-heading">
+    <div>
+        <h2 id="appearance-heading">Appearance</h2>
+        <p class="muted">Choose an accent colour for your workspace.</p>
+    </div>
+
+    <div>
+        <span class="field-label">Colour theme</span>
+        <div class="swatches" id="preference-swatches" aria-label="Accent colour presets">
+            <button class="swatch" type="button" data-color="#0284c7"
+                    style="--sw:#0284c7" aria-label="Sky blue" aria-pressed="false"></button>
+            <button class="swatch" type="button" data-color="#0d9488"
+                    style="--sw:#0d9488" aria-label="Teal" aria-pressed="false"></button>
+            <button class="swatch" type="button" data-color="#16a34a"
+                    style="--sw:#16a34a" aria-label="Green" aria-pressed="false"></button>
+            <button class="swatch" type="button" data-color="#7c3aed"
+                    style="--sw:#7c3aed" aria-label="Violet" aria-pressed="false"></button>
+            <button class="swatch" type="button" data-color="#e11d48"
+                    style="--sw:#e11d48" aria-label="Rose" aria-pressed="false"></button>
+            <button class="swatch" type="button" data-color="#ea580c"
+                    style="--sw:#ea580c" aria-label="Orange" aria-pressed="false"></button>
+            <button class="swatch" type="button" data-color="#475569"
+                    style="--sw:#475569" aria-label="Slate" aria-pressed="false"></button>
+        </div>
+    </div>
+
+    <label class="color-pick" for="preference-accent">
+        <span>
+            <span>
+                <strong>Custom colour</strong>
+                <small class="muted">Choose any accent colour.</small>
+            </span>
+        </span>
+        <input id="preference-accent" type="color" value="#0284c7">
+    </label>
+
+    <p class="muted preference-current">
+        Current colour: <code id="preference-accent-value">#0284c7</code>
+    </p>
+
+    <label class="check preference-theme" for="preference-dark">
+        <input id="preference-dark" type="checkbox">
+        Use dark mode
+    </label>
+
+    <div class="actions">
+        <button class="btn" id="preference-reset" type="button">Reset to default</button>
+    </div>
+    <p class="notice" id="preference-message" role="status" aria-live="polite"></p>
+</section>
+{% endblock %}

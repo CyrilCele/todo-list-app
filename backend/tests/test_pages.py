@@ -110,6 +110,29 @@ class TestDashboard:
         assert dashboard_list.total_tasks == 2
         assert dashboard_list.completed_tasks == 1
 
+    def test_dashboard_renders_list_reordering_for_multiple_lists(self, client, user):
+        client.force_login(user)
+        ToDoList.objects.create(user=user, name="First")
+        ToDoList.objects.create(user=user, name="Second")
+
+        response = client.get(reverse("dashboard"))
+
+        assert response.status_code == 200
+        assert b'id="list-grid"' in response.content
+        assert b'id="rearrange-lists"' in response.content
+        assert b'data-list-id="' in response.content
+        assert b"/static/js/lists.js" in response.content
+
+    def test_dashboard_hides_reordering_for_a_single_list(self, client, user):
+        client.force_login(user)
+        ToDoList.objects.create(user=user, name="Only list")
+
+        response = client.get(reverse("dashboard"))
+
+        assert response.status_code == 200
+        assert b'id="list-grid"' in response.content
+        assert b'id="rearrange-lists"' not in response.content
+
     def test_dashboard_shows_zero_progress_without_tasks(self, client, user):
         client.force_login(user)
 
@@ -162,6 +185,27 @@ class TestDashboard:
 
         assert response.status_code == 200
         assert len(response.context["up_next"]) == 5
+
+
+class TestDashboardTaskOrdering:
+    def test_up_next_prioritises_priority_tasks_over_newer_tasks(self, client, user):
+        client.force_login(user)
+        todo_list = ToDoList.objects.create(user=user, name="Work")
+
+        Task.objects.create(todo_list=todo_list, text="Ordinary task")
+        Task.objects.create(
+            todo_list=todo_list,
+            text="Priority task",
+            priority=True,
+        )
+
+        response = client.get(reverse("dashboard"))
+
+        assert response.status_code == 200
+        assert [task.text for task in response.context["up_next"]] == [
+            "Priority task",
+            "Ordinary task",
+        ]
 
 
 class TestLogout:
@@ -354,6 +398,29 @@ class TestListAndTaskPages:
         assert [item.name for item in response.context["lists"]] == ["My list"]
         assert b"Private list" not in response.content
 
+    def test_lists_page_renders_reordering_for_multiple_lists(self, client, user):
+        client.force_login(user)
+        ToDoList.objects.create(user=user, name="First")
+        ToDoList.objects.create(user=user, name="Second")
+
+        response = client.get(reverse("lists"))
+
+        assert response.status_code == 200
+        assert b'id="list-grid"' in response.content
+        assert b'id="rearrange-lists"' in response.content
+        assert b'data-list-id="' in response.content
+        assert b"/static/js/lists.js" in response.content
+
+    def test_lists_page_hides_reordering_for_a_single_list(self, client, user):
+        client.force_login(user)
+        ToDoList.objects.create(user=user, name="Only list")
+
+        response = client.get(reverse("lists"))
+
+        assert response.status_code == 200
+        assert b'id="list-grid"' in response.content
+        assert b'id="rearrange-lists"' not in response.content
+
     def test_lists_page_renders_empty_state(self, client, user):
         client.force_login(user)
 
@@ -438,3 +505,165 @@ class TestListAndTaskPages:
 
         assert response.status_code == 200
         assert b"This list is empty" in response.content
+
+
+class TestPreferencesAndSettings:
+    @pytest.mark.parametrize("page_name", ["preferences", "settings"])
+    def test_pages_require_authentication(self, client, page_name):
+        response = client.get(reverse(page_name))
+
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("login"))
+
+    def test_preferences_page_renders_for_authenticated_user(self, client, user):
+        client.force_login(user)
+
+        response = client.get(reverse("preferences"))
+
+        assert response.status_code == 200
+        assert "app/preferences.html" in [
+            template.name for template in response.templates
+        ]
+        assert b"Appearance" in response.content
+        assert b"preference-swatches" in response.content
+        assert b"preferences.js" in response.content
+
+    def test_settings_page_renders_account_details(self, client, user):
+        client.force_login(user)
+
+        response = client.get(reverse("settings"))
+
+        assert response.status_code == 200
+        assert "app/settings.html" in [template.name for template in response.templates]
+        assert b"Alex Morgan" in response.content
+        assert b"owner@example.com" in response.content
+        assert b"settings-email" in response.content
+        assert b"settings-push" in response.content
+
+    def test_application_navigation_links_to_both_pages(self, client, user):
+        client.force_login(user)
+
+        response = client.get(reverse("dashboard"))
+
+        assert response.status_code == 200
+        html = response.content.decode()
+        assert f'<a class="nav-item" href="{reverse("preferences")}">' in html
+        assert f'<a class="nav-item" href="{reverse("settings")}">' in html
+
+
+class TestServiceWorker:
+    def test_service_worker_is_public_and_root_scoped(self, client):
+        response = client.get(reverse("service-worker"))
+
+        assert response.status_code == 200
+        assert response["Content-Type"].startswith("application/javascript")
+        assert response["Service-Worker-Allowed"] == "/"
+        assert response["Cache-Control"] == "no-cache"
+        assert b'self.addEventListener("push"' in response.content
+        assert b'self.addEventListener("notificationclick"' in response.content
+
+
+class TestGlobalSearch:
+    def test_dashboard_renders_accessible_global_search(self, client, user):
+        client.force_login(user)
+
+        response = client.get(reverse("dashboard"))
+
+        assert response.status_code == 200
+        assert b'id="global-search"' in response.content
+        assert b'id="global-task-search"' in response.content
+        assert b'role="combobox"' in response.content
+        assert b'aria-autocomplete="list"' in response.content
+        assert b'aria-controls="global-search-options"' in response.content
+        assert b'id="global-search-results"' in response.content
+        assert b'id="global-search-heading"' in response.content
+        assert b'id="global-search-options"' in response.content
+        assert b'role="listbox"' in response.content
+        assert b'aria-label="Task search results"' in response.content
+        assert b'id="global-search-status"' in response.content
+        assert b'role="status"' in response.content
+        assert b'aria-live="polite"' in response.content
+        assert b"/static/js/search.js" in response.content
+
+
+class TestTaskPageStatistics:
+    def test_all_tasks_page_displays_open_completed_and_priority_counts(
+        self, client, user
+    ):
+        client.force_login(user)
+        todo_list = ToDoList.objects.create(user=user, name="Work")
+
+        Task.objects.create(todo_list=todo_list, text="Open priority", priority=True)
+        Task.objects.create(todo_list=todo_list, text="Open ordinary")
+        Task.objects.create(
+            todo_list=todo_list,
+            text="Completed priority",
+            priority=True,
+            is_completed=True,
+        )
+
+        response = client.get(reverse("all_tasks"))
+
+        assert response.status_code == 200
+        assert response.context["task_stats"] == {
+            "open": 2,
+            "completed": 1,
+            "priority": 1,
+        }
+
+    def test_completed_page_counts_only_completed_tasks(self, client, user):
+        client.force_login(user)
+        todo_list = ToDoList.objects.create(user=user, name="Work")
+        Task.objects.create(todo_list=todo_list, text="Open task")
+        Task.objects.create(
+            todo_list=todo_list,
+            text="Completed task",
+            is_completed=True,
+            priority=True,
+        )
+
+        response = client.get(reverse("completed_tasks"))
+
+        assert response.status_code == 200
+        assert response.context["task_stats"] == {
+            "open": 0,
+            "completed": 1,
+            "priority": 0,
+        }
+
+    def test_list_detail_displays_statistics_for_that_list_only(self, client, user):
+        client.force_login(user)
+        todo_list = ToDoList.objects.create(user=user, name="Work")
+        other_list = ToDoList.objects.create(user=user, name="Personal")
+
+        Task.objects.create(todo_list=todo_list, text="Priority", priority=True)
+        Task.objects.create(
+            todo_list=other_list,
+            text="Other list task",
+            is_completed=True,
+        )
+
+        response = client.get(reverse("list_detail", args=[todo_list.pk]))
+
+        assert response.status_code == 200
+        assert response.context["task_stats"] == {
+            "open": 1,
+            "completed": 0,
+            "priority": 1,
+        }
+
+
+class TestTaskDeletionDialog:
+    def test_all_tasks_page_renders_accessible_deletion_dialog(self, client, user):
+        client.force_login(user)
+
+        response = client.get(reverse("all_tasks"))
+
+        assert response.status_code == 200
+        assert b'<dialog id="task-delete-dialog"' in response.content
+        assert b'aria-labelledby="task-delete-title"' in response.content
+        assert b'id="task-delete-message"' in response.content
+        assert b'id="task-delete-feedback"' in response.content
+        assert b"data-close-task-delete" in response.content
+        assert b'id="confirm-delete-task"' in response.content
+        assert b"Delete task" in response.content

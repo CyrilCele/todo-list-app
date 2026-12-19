@@ -2,6 +2,8 @@
 
 from django.urls import path
 
+from .preferences import preferences_page, settings_page
+from .service_worker import service_worker
 from .views import (
     DashboardView,
     HomeView,
@@ -14,6 +16,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("service-worker.js", service_worker, name="service-worker"),
     path("", HomeView.as_view(), name="home"),
     path("login/", login_page, name="login"),
     path("register/", register_page, name="register"),
@@ -28,4 +31,6 @@ urlpatterns = [
     path("lists/", ListsView.as_view(), name="lists"),
     path("lists/<int:pk>/", ListDetailView.as_view(), name="list_detail"),
     path("logout/", logout_page, name="logout"),
+    path("preferences/", preferences_page, name="preferences"),
+    path("settings/", settings_page, name="settings"),
 ]

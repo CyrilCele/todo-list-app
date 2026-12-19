@@ -5,7 +5,29 @@
     const addForm = document.getElementById("add-task-form");
     const feedback = document.getElementById("task-feedback");
     const taskList = document.getElementById("task-list");
+    const searchInput = document.getElementById("global-task-search");
     const filters = document.querySelectorAll("[data-task-filter]");
+    const deleteDialog = document.getElementById("task-delete-dialog");
+    const deleteMessage = document.getElementById("task-delete-message");
+    const deleteFeedback = document.getElementById("task-delete-feedback");
+    const confirmDeleteButton = document.getElementById("confirm-delete-task");
+    let deletingRow = null;
+    const filteredEmpty = taskList && (filters.length || searchInput)
+        ? document.createElement("div")
+        : null;
+
+    if (filteredEmpty) {
+        filteredEmpty.className = "card empty";
+        filteredEmpty.id = "task-filter-empty";
+        filteredEmpty.hidden = true;
+        filteredEmpty.setAttribute("role", "status");
+        filteredEmpty.setAttribute("aria-live", "polite");
+        filteredEmpty.innerHTML = `
+            <h3>No matching tasks</h3>
+            <p>Try a different filter or search term.</p>
+        `;
+        taskList.insertAdjacentElement("afterend", filteredEmpty);
+    }
 
     if (!api) {
         console.error("AppAPI is not available.");
@@ -37,18 +59,31 @@
     function applyFilter() {
         if (!taskList) return;
 
+        let visibleCount = 0;
+
+        const query = searchInput?.value.trim().toLocaleLowerCase() || "";
+
         taskList.querySelectorAll("[data-task-id]").forEach((row) => {
             const completed = row.classList.contains("done");
             const priority = row.classList.contains("is-prio");
+            const text = row.querySelector(".task-text")?.textContent
+                .trim()
+                .toLocaleLowerCase() || "";
 
-            const visible =
+            const matchesFilter =
                 activeFilter === "all" ||
                 (activeFilter === "open" && !completed) ||
                 (activeFilter === "priority" && priority) ||
                 (activeFilter === "done" && completed);
+            const matchesSearch = !query || text.includes(query);
+            const visible = matchesFilter && matchesSearch;
 
             row.hidden = !visible;
+            if (visible) visibleCount += 1;
         });
+
+        taskList.hidden = visibleCount === 0;
+        if (filteredEmpty) filteredEmpty.hidden = visibleCount !== 0;
 
         filters.forEach((button) => {
             button.setAttribute(
@@ -57,6 +92,34 @@
             );
         });
     }
+
+    confirmDeleteButton?.addEventListener("click", async () => {
+        if (!deletingRow || confirmDeleteButton.disabled) return;
+
+        confirmDeleteButton.disabled = true;
+        deleteFeedback.textContent = "";
+
+        try {
+            await api.delete(taskUrl(deletingRow));
+            deleteDialog.close();
+            window.location.reload();
+        } catch (error) {
+            deleteFeedback.textContent =
+                error.message || "Unable to delete this task.";
+        } finally {
+            confirmDeleteButton.disabled = false;
+        }
+    });
+
+    document.querySelector("[data-close-task-delete]")?.addEventListener(
+        "click",
+        () => deleteDialog.close(),
+    );
+
+    deleteDialog?.addEventListener("close", () => {
+        deletingRow = null;
+        deleteFeedback.textContent = "";
+    });
 
     if (addForm) {
         addForm.addEventListener("submit", (event) => {
@@ -121,13 +184,12 @@
             }
 
             if (action === "delete") {
-                if (!window.confirm("Delete this task? This cannot be undone.")) {
-                    return;
-                }
-
-                await perform(async () => {
-                    await api.delete(url);
-                });
+                deletingRow = row;
+                deleteMessage.textContent =
+                    `Delete "${row.querySelector(".task-text")?.textContent.trim()}"? This cannot be undone.`;
+                deleteFeedback.textContent = "";
+                deleteDialog.showModal();
+                deleteDialog.querySelector("[data-close-task-delete]")?.focus();
                 return;
             }
 
@@ -199,9 +261,14 @@
 
                 button.disabled = true;
 
-                await perform(async () => {
+                try {
                     await api.patch(url, { text });
-                });
+                    window.location.reload();
+                } catch (error) {
+                    showFeedback(error.message || "Unable to update this task.", true);
+                    button.disabled = false;
+                    input.focus();
+                }
             }
         });
 
@@ -227,6 +294,17 @@
             applyFilter();
         });
     });
+
+    searchInput?.addEventListener("input", applyFilter);
+
+    const targetTask = window.location.hash
+        ? document.getElementById(decodeURIComponent(window.location.hash.slice(1)))
+        : null;
+
+    if (targetTask?.matches("[data-task-id]")) {
+        targetTask.focus({ preventScroll: true });
+        targetTask.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
 
     applyFilter();
 })();

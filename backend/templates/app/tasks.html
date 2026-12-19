@@ -7,7 +7,12 @@
 <header class="page-head">
     <div>
         <h1>{{ page_title }}</h1>
-        <p class="muted" id="task-count">{{ tasks|length }} task{{ tasks|length|pluralize }}</p>
+        <p class="muted" aria-live="polite">
+            {{ task_stats.open }} open,
+            {{ task_stats.completed }} completed{% if task_stats.priority %},
+                {{ task_stats.priority }} priority
+            {% endif %}
+        </p>
     </div>
 </header>
 

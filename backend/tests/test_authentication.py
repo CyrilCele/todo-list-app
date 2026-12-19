@@ -211,6 +211,67 @@ class TestMe:
             },
         }
 
+    def test_patch_updates_and_persists_all_preferences(self, api_client, user):
+        api_client.force_login(user)
+        payload = {
+            "theme": "dark",
+            "accent_color": "#7c3aed",
+            "push_notifications_enabled": True,
+            "email_reminders_enabled": False,
+        }
+
+        response = api_client.patch(ME_URL, payload, format="json")
+
+        assert response.status_code == 200
+        assert response.json()["user"] | {} == {
+            "id": user.id,
+            "email": EMAIL,
+            **payload,
+        }
+
+        user.refresh_from_db()
+        assert user.theme == "dark"
+        assert user.accent_color == "#7c3aed"
+        assert user.push_notifications_enabled is True
+        assert user.email_reminders_enabled is False
+
+        refreshed = api_client.get(ME_URL)
+        assert refreshed.status_code == 200
+        assert refreshed.json()["user"] == response.json()["user"]
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"theme": "blue"},
+            {"accent_color": "not-a-colour"},
+            {"accent_color": "#12345"},
+            {"accent_color": "#12345678"},
+        ],
+    )
+    def test_patch_rejects_invalid_preferences(self, api_client, user, payload):
+        api_client.force_login(user)
+
+        response = api_client.patch(ME_URL, payload, format="json")
+
+        assert response.status_code == 400
+
+        user.refresh_from_db()
+        assert user.theme == "light"
+        assert user.accent_color == "#0284c7"
+
+    def test_patch_requires_authentication(self, api_client):
+        response = api_client.patch(
+            ME_URL,
+            {"theme": "dark"},
+            format="json",
+        )
+
+        assert response.status_code in (401, 403)
+        assert (
+            User.objects.get_or_create(email="unauthenticated@example.com")[0].theme
+            == "light"
+        )
+
 
 class TestCsrf:
     """CSRF protection is enforced, never bypassed (README section 12)."""

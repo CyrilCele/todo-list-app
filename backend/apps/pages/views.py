@@ -67,7 +67,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                         is_completed=False,
                     )
                     .select_related("todo_list")
-                    .order_by("created_at", "id")[:5]
+                    .order_by("-priority", "-created_at", "id")[:5]
                 ),
             }
         )
@@ -181,9 +181,19 @@ class TaskCollectionView(LoginRequiredMixin, TemplateView):
         if completed_only:
             tasks = tasks.filter(is_completed=True)
 
+        task_stats = tasks.aggregate(
+            open=Count("id", filter=Q(is_completed=False)),
+            completed=Count("id", filter=Q(is_completed=True)),
+            priority=Count(
+                "id",
+                filter=Q(is_completed=False, priority=True),
+            ),
+        )
+
         context.update(
             {
                 "page_title": ("Completed Tasks" if completed_only else "All Tasks"),
+                "task_stats": task_stats,
                 "tasks": tasks.order_by(
                     "is_completed",
                     "-priority",
@@ -210,18 +220,29 @@ class ListDetailView(LoginRequiredMixin, TemplateView):
             user=self.request.user,
         )
 
+        tasks = Task.objects.filter(todo_list=todo_list).select_related(
+            "todo_list",
+            "reminder",
+        )
+
+        task_stats = tasks.aggregate(
+            open=Count("id", filter=Q(is_completed=False)),
+            completed=Count("id", filter=Q(is_completed=True)),
+            priority=Count(
+                "id",
+                filter=Q(is_completed=False, priority=True),
+            ),
+        )
+
         context.update(
             {
                 "todo_list": todo_list,
-                "tasks": (
-                    Task.objects.filter(todo_list=todo_list)
-                    .select_related("todo_list", "reminder")
-                    .order_by(
-                        "is_completed",
-                        "-priority",
-                        "-created_at",
-                        "id",
-                    )
+                "task_stats": task_stats,
+                "tasks": tasks.order_by(
+                    "is_completed",
+                    "-priority",
+                    "-created_at",
+                    "id",
                 ),
             }
         )
