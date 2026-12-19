@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Sign in – To-Do List App{% endblock %}
+{% block body_class %}is-auth{% endblock %}
+
+{% block content %}
+{% include "includes/icons.html" %}
+
+<main class="auth">
+    <section class="auth-card" aria-labelledby="login-title">
+        <a class="link back-home" href="{% url 'home' %}">
+            <svg class="ico" aria-hidden="true"><use href="#i-back"></use></svg>
+            Back to home
+        </a>
+
+        <div class="brand">
+            <svg class="ico" aria-hidden="true"><use href="#i-logo"></use></svg>
+            <span>To-Do List App</span>
+        </div>
+
+        <h1 id="login-title">Welcome back</h1>
+        <p class="muted">Sign in to open your lists.</p>
+
+        {% if form.non_field_errors %}
+            <div class="form-msg" role="alert">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'login' %}">
+            {% csrf_token %}
+
+            <label for="{{ form.email.id_for_label }}">
+                Email address
+                {{ form.email }}
+            </label>
+            {% for error in form.email.errors %}
+                <p class="form-msg" role="alert">{{ error }}</p>
+            {% endfor %}
+
+            <label for="{{ form.password.id_for_label }}">
+                Password
+                {{ form.password }}
+            </label>
+            {% for error in form.password.errors %}
+                <p class="form-msg" role="alert">{{ error }}</p>
+            {% endfor %}
+
+            <label class="check" for="{{ form.remember_me.id_for_label }}">
+                {{ form.remember_me }}
+                Keep me signed in on this device
+            </label>
+
+            <button type="submit" class="btn primary block">Sign in</button>
+        </form>
+
+        <p class="switch">
+            New here?
+            <a class="link" href="{% url 'register' %}">Create an account</a>
+        </p>
+    </section>
+</main>
+{% endblock %}

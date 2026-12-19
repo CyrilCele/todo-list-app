@@ -1,0 +1,111 @@
+{% extends "app/base_app.html" %}
+{% load static %}
+
+{% block title %}My Lists – To-Do List App{% endblock %}
+
+{% block app_content %}
+<header class="page-head">
+    <div>
+        <h1>My Lists</h1>
+        <p class="muted">{{ lists|length }} list{{ lists|length|pluralize }}</p>
+    </div>
+    <div class="actions">
+        {% if lists|length > 1 %}
+            <button class="btn" type="button" id="rearrange-lists" aria-pressed="false">
+                <svg class="ico" aria-hidden="true"><use href="#i-grip"></use></svg>
+                Rearrange
+            </button>
+        {% endif %}
+        <button class="btn primary" type="button" id="create-list">
+            <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+            Create new list
+        </button>
+    </div>
+</header>
+
+<div id="list-feedback" class="notice" role="status" aria-live="polite" hidden></div>
+
+{% if lists %}
+    <div class="grid" id="list-grid">
+        {% for todo_list in lists %}
+            {% widthratio todo_list.completed_tasks todo_list.total_tasks 100 as list_progress %}
+            <article class="card list-card" data-list-id="{{ todo_list.pk }}">
+                <header>
+                    <span class="list-badge">
+                        <svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg>
+                    </span>
+                    <a class="list-open" href="{% url 'list_detail' todo_list.pk %}">
+                        {{ todo_list.name }}
+                    </a>
+                    <button class="icon-btn" type="button"
+                            data-list-action="rename"
+                            data-list-id="{{ todo_list.pk }}"
+                            data-list-name="{{ todo_list.name }}"
+                            aria-label="Rename {{ todo_list.name }}">
+                        <svg class="ico" aria-hidden="true"><use href="#i-edit"></use></svg>
+                    </button>
+                    <button class="icon-btn del" type="button"
+                            data-list-action="delete"
+                            data-list-id="{{ todo_list.pk }}"
+                            data-list-name="{{ todo_list.name }}"
+                            aria-label="Delete {{ todo_list.name }}">
+                        <svg class="ico" aria-hidden="true"><use href="#i-trash"></use></svg>
+                    </button>
+                </header>
+
+                <div class="bar" role="progressbar"
+                     aria-label="{{ todo_list.name }} progress"
+                     aria-valuemin="0" aria-valuemax="100"
+                     aria-valuenow="{% if todo_list.total_tasks %}{{ list_progress }}{% else %}0{% endif %}">
+                    <i style="width: {% if todo_list.total_tasks %}{{ list_progress }}{% else %}0{% endif %}%;"></i>
+                </div>
+
+                <div class="meta">
+                    <span>{{ todo_list.total_tasks }} tasks, {{ todo_list.open_tasks }} open</span>
+                    <span>{{ todo_list.completed_tasks }}/{{ todo_list.total_tasks }} completed</span>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card empty" id="empty-lists">
+        <svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg>
+        <h3>No lists yet</h3>
+        <p>Create your first list to start organising your tasks.</p>
+        <button class="btn primary" type="button" id="create-first-list">
+            <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+            Create your first list
+        </button>
+    </div>
+{% endif %}
+
+<dialog id="list-dialog" aria-labelledby="list-dialog-title">
+    <form class="modal" id="list-form" novalidate>
+        <h2 id="list-dialog-title">Create new list</h2>
+        <label for="list-name">List name</label>
+        <input type="text" id="list-name" maxlength="40"
+               placeholder="e.g. Home renovation" required>
+        <p class="form-msg" id="list-msg" role="alert"></p>
+        <div class="actions">
+            <button type="button" class="btn" data-close-list-dialog>Cancel</button>
+            <button type="submit" class="btn primary" id="list-submit">Create list</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="delete-list-dialog" aria-labelledby="delete-list-title">
+    <div class="modal">
+        <h2 id="delete-list-title">Delete list?</h2>
+        <p id="delete-list-message"></p>
+        <div class="actions">
+            <button type="button" class="btn" data-close-delete-dialog>Cancel</button>
+            <button type="button" class="btn danger" id="confirm-delete-list">Delete list</button>
+        </div>
+    </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+<script src="{% static 'js/lists.js' %}" defer></script>
+{% endblock %}

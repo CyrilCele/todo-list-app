@@ -1,9 +1,10 @@
 """Tests for the task API."""
 
 import pytest
-from apps.tasks.models import Task
+from apps.tasks.models import Reminder, Task
 from apps.todo_lists.models import ToDoList
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
@@ -76,6 +77,7 @@ class TestTaskCollection:
             "id",
             "text",
             "is_completed",
+            "priority",
             "created_at",
         }
         assert second_task.id not in [item["id"] for item in response.data]
@@ -241,6 +243,100 @@ class TestTaskDetail:
 
         assert response.status_code == 404
 
+    def test_create_task_with_priority(self, api_client, todo_list):
+        response = api_client.post(
+            TASKS_URL.format(list_id=todo_list.id),
+            {"text": "Urgent task", "priority": True},
+            format="json",
+        )
+
+        assert response.status_code == 201
+        task = Task.objects.get()
+        assert task.priority is True
+        assert response.data["priority"] is True
+
+    def test_update_task_priority(self, api_client, todo_list, task):
+        response = api_client.patch(
+            f"{TASKS_URL.format(list_id=todo_list.id)}{task.id}/",
+            {"priority": True},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        task.refresh_from_db()
+        assert task.priority is True
+
+    def test_completing_task_cancels_pending_reminder_channels(
+        self, api_client, todo_list, task
+    ):
+        reminder = Reminder.objects.create(
+            task=task,
+            scheduled_at=timezone.now(),
+            send_push=True,
+            send_email=True,
+        )
+
+        response = api_client.patch(
+            f"{TASKS_URL.format(list_id=todo_list.id)}{task.id}/",
+            {"is_completed": True},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        reminder.refresh_from_db()
+        assert reminder.push_status == Reminder.DeliveryStatus.CANCELLED
+        assert reminder.email_status == Reminder.DeliveryStatus.CANCELLED
+        assert reminder.push_next_attempt_at is None
+        assert reminder.email_next_attempt_at is None
+
+    def test_completing_task_preserves_sent_and_failed_reminder_channels(
+        self, api_client, todo_list, task
+    ):
+        reminder = Reminder.objects.create(
+            task=task,
+            scheduled_at=timezone.now(),
+            send_push=True,
+            send_email=True,
+            push_status=Reminder.DeliveryStatus.SENT,
+            email_status=Reminder.DeliveryStatus.FAILED,
+        )
+
+        response = api_client.patch(
+            f"{TASKS_URL.format(list_id=todo_list.id)}{task.id}/",
+            {"is_completed": True},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        reminder.refresh_from_db()
+        assert reminder.push_status == Reminder.DeliveryStatus.SENT
+        assert reminder.email_status == Reminder.DeliveryStatus.FAILED
+
+    def test_reopening_task_does_not_reactivate_cancelled_reminder(
+        self, api_client, todo_list, task
+    ):
+        task.is_completed = True
+        task.save()
+        reminder = Reminder.objects.create(
+            task=task,
+            scheduled_at=timezone.now(),
+            send_push=True,
+            send_email=True,
+            push_status=Reminder.DeliveryStatus.CANCELLED,
+            email_status=Reminder.DeliveryStatus.CANCELLED,
+        )
+
+        response = api_client.patch(
+            f"{TASKS_URL.format(list_id=todo_list.id)}{task.id}/",
+            {"is_completed": False},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        reminder.refresh_from_db()
+        assert reminder.push_status == Reminder.DeliveryStatus.CANCELLED
+        assert reminder.email_status == Reminder.DeliveryStatus.CANCELLED
+
 
 class TestTaskOwnership:
     @pytest.mark.parametrize(
@@ -362,3 +458,178 @@ class TestTaskValidationAndOrdering:
             incomplete_task.id,
             completed_task.id,
         ]
+
+
+class TestReminderAPI:
+    def reminder_url(self, todo_list, task):
+        return f"{TASKS_URL.format(list_id=todo_list.id)}{task.id}/reminder/"
+
+    def future_schedule(self):
+        return (timezone.now() + timezone.timedelta(days=1)).isoformat()
+
+    def test_create_reminder(self, api_client, todo_list, task):
+        response = api_client.put(
+            self.reminder_url(todo_list, task),
+            {
+                "scheduled_at": self.future_schedule(),
+                "send_push": True,
+                "send_email": True,
+            },
+            format="json",
+        )
+
+        assert response.status_code == 201
+        reminder = Reminder.objects.get(task=task)
+        assert reminder.send_push is True
+        assert reminder.send_email is True
+        assert reminder.push_status == Reminder.DeliveryStatus.PENDING
+        assert reminder.email_status == Reminder.DeliveryStatus.PENDING
+
+    def test_create_email_only_reminder(self, api_client, todo_list, task):
+        response = api_client.put(
+            self.reminder_url(todo_list, task),
+            {"scheduled_at": self.future_schedule(), "send_email": True},
+            format="json",
+        )
+
+        assert response.status_code == 201
+        reminder = Reminder.objects.get(task=task)
+        assert reminder.push_status == Reminder.DeliveryStatus.CANCELLED
+        assert reminder.email_status == Reminder.DeliveryStatus.PENDING
+
+    def test_retrieve_reminder(self, api_client, todo_list, task):
+        reminder = Reminder.objects.create(
+            task=task,
+            scheduled_at=timezone.now() + timezone.timedelta(days=1),
+        )
+
+        response = api_client.get(self.reminder_url(todo_list, task))
+
+        assert response.status_code == 200
+        assert response.data["id"] == reminder.id
+
+    def test_retrieve_missing_reminder_returns_404(self, api_client, todo_list, task):
+        response = api_client.get(self.reminder_url(todo_list, task))
+
+        assert response.status_code == 404
+
+    def test_replace_reminder_resets_delivery_tracking(
+        self, api_client, todo_list, task
+    ):
+        reminder = Reminder.objects.create(
+            task=task,
+            scheduled_at=timezone.now() + timezone.timedelta(days=1),
+            push_attempts=2,
+            email_attempts=1,
+            push_last_error="Previous delivery failed",
+            email_last_error="Previous email failed",
+        )
+
+        response = api_client.put(
+            self.reminder_url(todo_list, task),
+            {
+                "scheduled_at": self.future_schedule(),
+                "send_push": True,
+                "send_email": False,
+            },
+            format="json",
+        )
+
+        assert response.status_code == 200
+        reminder.refresh_from_db()
+        assert reminder.push_attempts == 0
+        assert reminder.email_attempts == 0
+        assert reminder.push_last_error == ""
+        assert reminder.email_last_error == ""
+        assert reminder.push_status == Reminder.DeliveryStatus.PENDING
+        assert reminder.email_status == Reminder.DeliveryStatus.CANCELLED
+
+    def test_delete_reminder(self, api_client, todo_list, task):
+        Reminder.objects.create(
+            task=task,
+            scheduled_at=timezone.now() + timezone.timedelta(days=1),
+        )
+
+        response = api_client.delete(self.reminder_url(todo_list, task))
+
+        assert response.status_code == 204
+        assert Reminder.objects.filter(task=task).exists() is False
+
+    def test_reject_past_schedule(self, api_client, todo_list, task):
+        response = api_client.put(
+            self.reminder_url(todo_list, task),
+            {
+                "scheduled_at": (
+                    timezone.now() - timezone.timedelta(days=1)
+                ).isoformat(),
+                "send_email": True,
+            },
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert Reminder.objects.count() == 0
+
+    def test_reject_no_delivery_channels(self, api_client, todo_list, task):
+        response = api_client.put(
+            self.reminder_url(todo_list, task),
+            {
+                "scheduled_at": self.future_schedule(),
+                "send_push": False,
+                "send_email": False,
+            },
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert Reminder.objects.count() == 0
+
+    def test_completed_task_cannot_receive_reminder(self, api_client, todo_list, task):
+        task.is_completed = True
+        task.save()
+
+        response = api_client.put(
+            self.reminder_url(todo_list, task),
+            {
+                "scheduled_at": self.future_schedule(),
+                "send_email": True,
+            },
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert Reminder.objects.count() == 0
+
+    def test_user_cannot_access_another_users_reminder(self, api_client, other_list):
+        other_task = Task.objects.create(
+            todo_list=other_list,
+            text="Private task",
+        )
+        Reminder.objects.create(
+            task=other_task,
+            scheduled_at=timezone.now() + timezone.timedelta(days=1),
+        )
+
+        response = api_client.get(self.reminder_url(other_list, other_task))
+
+        assert response.status_code == 404
+
+    def test_user_cannot_create_reminder_for_another_users_task(
+        self, api_client, other_list
+    ):
+        other_task = Task.objects.create(
+            todo_list=other_list,
+            text="Private task",
+        )
+
+        response = api_client.put(
+            self.reminder_url(other_list, other_task),
+            {
+                "scheduled_at": self.future_schedule(),
+                "send_email": True,
+            },
+            format="json",
+        )
+
+        assert response.status_code == 404
+        assert Reminder.objects.count() == 0

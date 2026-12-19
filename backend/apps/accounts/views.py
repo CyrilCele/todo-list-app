@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -7,7 +8,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from .serializers import (
+    LoginSerializer,
+    RegisterSerializer,
+    UserPreferencesSerializer,
+    UserSerializer,
+)
 
 User = get_user_model()
 
@@ -93,11 +99,142 @@ class LogoutView(APIView):
 class MeView(APIView):
     """GET /api/v1/auth/me/ - lets the frontend ask "am I signed in?" (never returns 401)."""
 
-    permission_classes = (AllowAny,)
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            return [IsAuthenticated()]
+        return [AllowAny()]
 
     def get(self, request):
         if request.user.is_authenticated:
             return Response(
-                {"authenticated": True, "user": UserSerializer(request.user).data}
+                {
+                    "authenticated": True,
+                    "user": UserPreferencesSerializer(request.user).data,
+                }
             )
         return Response({"authenticated": False})
+
+    def patch(self, request):
+        serializer = UserPreferencesSerializer(
+            request.user,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            {
+                "authenticated": True,
+                "user": serializer.data,
+            }
+        )
+
+
+class PushSubscriptionListView(APIView):
+    """GET/POST /api/v1/auth/push-subscriptions/."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        from .models import PushSubscription
+        from .serializers import PushSubscriptionSerializer
+
+        subscriptions = PushSubscription.objects.filter(user=request.user)
+        serializer = PushSubscriptionSerializer(subscriptions, many=True)
+        return Response(serializer.data)
+
+    def post(self, request):
+        from django.db import IntegrityError, transaction
+
+        from .models import PushSubscription
+        from .serializers import PushSubscriptionSerializer
+
+        serializer = PushSubscriptionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            with transaction.atomic():
+                subscription, created = PushSubscription.objects.get_or_create(
+                    endpoint=data["endpoint"],
+                    defaults={
+                        "user": request.user,
+                        "p256dh": data["p256dh"],
+                        "auth": data["auth"],
+                        "user_agent": data.get("user_agent", ""),
+                    },
+                )
+
+                if not created:
+                    subscription = PushSubscription.objects.select_for_update().get(
+                        pk=subscription.pk
+                    )
+
+                    if subscription.user_id != request.user.id:
+                        return Response(
+                            {"error": "This push endpoint belongs to another account."},
+                            status=status.HTTP_409_CONFLICT,
+                        )
+
+                    subscription.p256dh = data["p256dh"]
+                    subscription.auth = data["auth"]
+                    subscription.user_agent = data.get("user_agent", "")
+                    subscription.save(
+                        update_fields=(
+                            "p256dh",
+                            "auth",
+                            "user_agent",
+                            "updated_at",
+                        )
+                    )
+
+        except IntegrityError:
+            return Response(
+                {"error": "This push endpoint is already registered."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        return Response(
+            PushSubscriptionSerializer(subscription).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class PushSubscriptionDetailView(APIView):
+    """DELETE /api/v1/auth/push-subscriptions/{pk}/."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def delete(self, request, pk):
+        from django.shortcuts import get_object_or_404
+
+        from .models import PushSubscription
+
+        subscription = get_object_or_404(
+            PushSubscription,
+            pk=pk,
+            user=request.user,
+        )
+        subscription.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PushPublicKeyView(APIView):
+    """GET /api/v1/auth/push-public-key/ - expose the public VAPID key."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    def get(self, request):
+        from apps.accounts.services.vapid import get_vapid_public_key
+
+        try:
+            public_key = get_vapid_public_key()
+        except ImproperlyConfigured:
+            return Response(
+                {"error": "Push notifications are not configured."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response({"public_key": public_key})

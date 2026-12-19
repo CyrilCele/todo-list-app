@@ -1,0 +1,140 @@
+
+{% extends "base.html" %}
+{% load static %}
+
+{% block body_class %}is-app{% endblock %}
+
+{% block content %}
+{% include "includes/icons.html" %}
+
+<div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <a class="brand" href="{% url 'dashboard' %}">
+            <svg class="ico" aria-hidden="true"><use href="#i-logo"></use></svg>
+            <span>To-Do List App</span>
+        </a>
+
+        <nav aria-label="Workspace">
+            <a class="nav-item{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}" href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} aria-current="page"{% endif %}>
+                <svg class="ico" aria-hidden="true"><use href="#i-home"></use></svg>
+                Dashboard
+            </a>
+            <a class="nav-item{% if request.resolver_match.url_name == 'all_tasks' %} active{% endif %}" href="{% url 'all_tasks' %}"{% if request.resolver_match.url_name == 'all_tasks' %} aria-current="page"{% endif %}>
+                <svg class="ico" aria-hidden="true"><use href="#i-all"></use></svg>
+                All Tasks
+            </a>
+            <a class="nav-item{% if request.resolver_match.url_name == 'lists' or request.resolver_match.url_name == 'list_detail' %} active{% endif %}" href="{% url 'lists' %}"{% if request.resolver_match.url_name == 'lists' or request.resolver_match.url_name == 'list_detail' %} aria-current="page"{% endif %}>
+                <svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg>
+                My Lists
+            </a>
+            <a class="nav-item{% if request.resolver_match.url_name == 'completed_tasks' %} active{% endif %}" href="{% url 'completed_tasks' %}"{% if request.resolver_match.url_name == 'completed_tasks' %} aria-current="page"{% endif %}>
+                <svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>
+                Completed Tasks
+            </a>
+            <a class="nav-item" href="#" aria-disabled="true">
+                <svg class="ico" aria-hidden="true"><use href="#i-palette"></use></svg>
+                Preferences
+            </a>
+            <a class="nav-item" href="#" aria-disabled="true">
+                <svg class="ico" aria-hidden="true"><use href="#i-settings"></use></svg>
+                Settings
+            </a>
+        </nav>
+
+        <div class="profile">
+            <span class="avatar" aria-hidden="true">
+                {{ request.user.first_name|default:request.user.email|first|upper }}
+            </span>
+            <div>
+                <b>{{ request.user.get_full_name|default:request.user.email }}</b>
+                <small>{{ request.user.email }}</small>
+            </div>
+        </div>
+
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="nav-item" type="submit">
+                <svg class="ico" aria-hidden="true"><use href="#i-logout"></use></svg>
+                Sign out
+            </button>
+        </form>
+    </aside>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <section class="workspace">
+        <header class="topbar">
+            <button
+                class="icon-btn"
+                id="menu-btn"
+                type="button"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="sidebar"
+            >
+                <svg class="ico" aria-hidden="true"><use href="#i-menu"></use></svg>
+            </button>
+
+            <div class="search">
+                <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input
+                    type="search"
+                    placeholder="Search tasks..."
+                    aria-label="Search tasks"
+                    disabled
+                >
+            </div>
+
+            <span class="spacer"></span>
+
+            <span class="avatar" aria-hidden="true">
+                {{ request.user.first_name|default:request.user.email|first|upper }}
+            </span>
+        </header>
+
+        <main id="content" tabindex="-1">
+            {% block app_content %}{% endblock %}
+        </main>
+    </section>
+</div>
+
+<dialog id="reminder-dialog" aria-labelledby="reminder-title">
+    <form id="reminder-form" class="modal" novalidate>
+        {% csrf_token %}
+        <h2 id="reminder-title">Set a reminder</h2>
+        <p id="reminder-task"></p>
+
+        <label for="reminder-at">Date and time</label>
+        <input id="reminder-at" name="scheduled_at" type="datetime-local" required>
+
+        <label class="check">
+            <input id="reminder-push" type="checkbox">
+            Browser push notification
+        </label>
+
+        <label class="check">
+            <input id="reminder-email" type="checkbox" checked>
+            Email me this reminder
+        </label>
+
+        <p id="reminder-status" class="muted" aria-live="polite"></p>
+        <p id="reminder-message" class="form-msg" role="alert"></p>
+
+        <div class="actions">
+            <button class="btn" type="button" data-reminder-close>Cancel</button>
+            <button class="btn danger" id="reminder-clear" type="button" hidden>
+                Remove reminder
+            </button>
+            <button class="btn primary" id="reminder-save" type="submit">
+                Save reminder
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/api.js' %}" defer></script>
+<script src="{% static 'js/app-shell.js' %}" defer></script>
+<script src="{% static 'js/reminders.js' %}" defer></script>
+{% endblock %}

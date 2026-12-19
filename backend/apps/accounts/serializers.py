@@ -50,3 +50,52 @@ class LoginSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         return value.strip().lower()
+
+
+class UserPreferencesSerializer(serializers.ModelSerializer):
+    """Expose and validate the authenticated user's application preferences."""
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "email",
+            "theme",
+            "accent_color",
+            "push_notifications_enabled",
+            "email_reminders_enabled",
+        )
+        read_only_fields = ("id", "email")
+
+
+class PushSubscriptionSerializer(serializers.ModelSerializer):
+    """Validate and expose a user's browser push subscription."""
+
+    endpoint = serializers.URLField(
+        max_length=2048,
+        validators=[],
+    )
+
+    class Meta:
+        from .models import PushSubscription
+
+        model = PushSubscription
+        fields = (
+            "id",
+            "endpoint",
+            "p256dh",
+            "auth",
+            "user_agent",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate_endpoint(self, value):
+        from urllib.parse import urlsplit
+
+        if urlsplit(value).scheme != "https":
+            raise serializers.ValidationError(
+                "Push subscription endpoints must use HTTPS."
+            )
+        return value

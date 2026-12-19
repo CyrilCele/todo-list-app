@@ -1,0 +1,53 @@
+{% extends "app/base_app.html" %}
+{% load static %}
+
+{% block title %}{{ todo_list.name }} – To-Do List App{% endblock %}
+
+{% block app_content %}
+<p>
+    <a class="link" href="{% url 'lists' %}">
+        <svg class="ico" aria-hidden="true"><use href="#i-back"></use></svg>
+        Back to lists
+    </a>
+</p>
+
+<header class="page-head">
+    <div>
+        <h1>{{ todo_list.name }}</h1>
+        <p class="muted" id="task-count">{{ tasks|length }} task{{ tasks|length|pluralize }}</p>
+    </div>
+</header>
+
+<form class="add-task" id="add-task-form" data-list-id="{{ todo_list.pk }}">
+    {% csrf_token %}
+    <input
+        type="text"
+        id="new-task"
+        name="text"
+        maxlength="500"
+        placeholder="Add a task"
+        aria-label="New task"
+        required
+    >
+    <button type="submit" class="btn primary" id="add-task-button">
+        <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
+        Add task
+    </button>
+</form>
+
+<p class="form-msg" id="task-feedback" role="status" aria-live="polite"></p>
+
+<div class="tabs" role="group" aria-label="Filter tasks">
+    <button class="tab" type="button" data-task-filter="all" aria-pressed="true">All</button>
+    <button class="tab" type="button" data-task-filter="open" aria-pressed="false">Open</button>
+    <button class="tab" type="button" data-task-filter="priority" aria-pressed="false">Priority</button>
+    <button class="tab" type="button" data-task-filter="done" aria-pressed="false">Completed</button>
+</div>
+
+{% include "app/_task_list.html" %}
+{% endblock %}
+
+{% block scripts %}
+    {{ block.super }}
+    <script src="{% static 'js/tasks.js' %}" defer></script>
+{% endblock %}

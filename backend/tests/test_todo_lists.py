@@ -54,7 +54,7 @@ class TestListCollection:
         assert len(response.data) == 1
         assert response.data[0]["id"] == owned_list.id
         assert response.data[0]["name"] == "My list"
-        assert set(response.data[0]) == {"id", "name", "created_at"}
+        assert set(response.data[0]) == {"id", "name", "position", "created_at"}
 
     def test_list_returns_empty_array_when_user_has_no_lists(self, api_client):
         response = api_client.get(LISTS_URL)
@@ -74,7 +74,7 @@ class TestListCollection:
         assert created_list.user == user
         assert created_list.name == "Work"
         assert response.data["id"] == created_list.id
-        assert set(response.data) == {"id", "name", "created_at"}
+        assert set(response.data) == {"id", "name", "position", "created_at"}
 
     def test_create_ignores_submitted_user_id(self, api_client, user, other_user):
         response = api_client.post(
@@ -239,3 +239,199 @@ class TestListAuthentication:
 
         assert response.status_code == 401
         assert set(response.data) == {"error"}
+
+
+class TestListOrdering:
+    ORDER_URL = f"{LISTS_URL}order/"
+
+    def test_list_response_includes_position(self, api_client, todo_list):
+        response = api_client.get(LISTS_URL)
+
+        assert response.status_code == 200
+        assert response.data[0]["position"] == todo_list.position
+        assert set(response.data[0]) == {
+            "id",
+            "name",
+            "position",
+            "created_at",
+        }
+
+    def test_create_assigns_next_position(self, api_client, user):
+        first = ToDoList.objects.create(
+            user=user,
+            name="First",
+            position=0,
+        )
+        second = ToDoList.objects.create(
+            user=user,
+            name="Second",
+            position=1,
+        )
+
+        response = api_client.post(
+            LISTS_URL,
+            {"name": "Third"},
+            format="json",
+        )
+
+        assert response.status_code == 201
+        assert response.data["position"] == 2
+        assert ToDoList.objects.get(name="First").position == first.position
+        assert ToDoList.objects.get(name="Second").position == second.position
+
+    def test_create_assigns_zero_position_to_first_list(self, api_client):
+        response = api_client.post(
+            LISTS_URL,
+            {"name": "First"},
+            format="json",
+        )
+
+        assert response.status_code == 201
+        assert response.data["position"] == 0
+
+    def test_reorder_updates_all_owned_lists(self, api_client, user):
+        first = ToDoList.objects.create(
+            user=user,
+            name="First",
+            position=0,
+        )
+        second = ToDoList.objects.create(
+            user=user,
+            name="Second",
+            position=1,
+        )
+        third = ToDoList.objects.create(
+            user=user,
+            name="Third",
+            position=2,
+        )
+
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": [third.id, first.id, second.id]},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        assert response.data == {"list_ids": [third.id, first.id, second.id]}
+
+        first.refresh_from_db()
+        second.refresh_from_db()
+        third.refresh_from_db()
+
+        assert third.position == 0
+        assert first.position == 1
+        assert second.position == 2
+
+    def test_reorder_rejects_duplicate_ids(self, api_client, todo_list):
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": [todo_list.id, todo_list.id]},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        todo_list.refresh_from_db()
+        assert todo_list.position == 0
+
+    def test_reorder_rejects_missing_owned_list(self, api_client, user):
+        first = ToDoList.objects.create(user=user, name="First", position=0)
+        second = ToDoList.objects.create(user=user, name="Second", position=1)
+
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": [first.id]},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        first.refresh_from_db()
+        second.refresh_from_db()
+        assert (first.position, second.position) == (0, 1)
+
+    def test_reorder_rejects_foreign_list_id(self, api_client, user, other_user):
+        owned_list = ToDoList.objects.create(
+            user=user,
+            name="Owned",
+            position=0,
+        )
+        foreign_list = ToDoList.objects.create(
+            user=other_user,
+            name="Foreign",
+            position=0,
+        )
+
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": [owned_list.id, foreign_list.id]},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        owned_list.refresh_from_db()
+        foreign_list.refresh_from_db()
+        assert owned_list.position == 0
+        assert foreign_list.position == 0
+
+    def test_reorder_rejects_unknown_list_id(self, api_client, todo_list):
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": [todo_list.id, 99999]},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        todo_list.refresh_from_db()
+        assert todo_list.position == 0
+
+    def test_reorder_accepts_empty_list_for_user_with_no_lists(self, api_client):
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": []},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        assert response.data == {"list_ids": []}
+
+    def test_reorder_requires_list_ids(self, api_client):
+        response = api_client.patch(
+            self.ORDER_URL,
+            {},
+            format="json",
+        )
+
+        assert response.status_code == 400
+
+    def test_reorder_rejects_non_integer_ids(self, api_client):
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": ["invalid"]},
+            format="json",
+        )
+
+        assert response.status_code == 400
+
+    def test_reorder_does_not_change_other_users_lists(
+        self, api_client, user, other_user
+    ):
+        owned_list = ToDoList.objects.create(
+            user=user,
+            name="Owned",
+            position=0,
+        )
+        foreign_list = ToDoList.objects.create(
+            user=other_user,
+            name="Foreign",
+            position=7,
+        )
+
+        response = api_client.patch(
+            self.ORDER_URL,
+            {"list_ids": [owned_list.id]},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        foreign_list.refresh_from_db()
+        assert foreign_list.position == 7

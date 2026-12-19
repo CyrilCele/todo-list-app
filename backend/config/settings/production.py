@@ -22,3 +22,20 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+
+# --- Production email delivery ---
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = os.environ["EMAIL_HOST"]
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ["EMAIL_HOST_USER"]
+EMAIL_HOST_PASSWORD = os.environ["EMAIL_HOST_PASSWORD"]
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "False").lower() == "true"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ["DEFAULT_FROM_EMAIL"]
+
+
+# --- Production Web Push / VAPID ---
+WEBPUSH_VAPID_PRIVATE_KEY = os.environ["WEBPUSH_VAPID_PRIVATE_KEY"].replace("\\n", "\n")
+WEBPUSH_VAPID_PUBLIC_KEY = os.environ["WEBPUSH_VAPID_PUBLIC_KEY"]
+WEBPUSH_VAPID_SUBJECT = os.environ["WEBPUSH_VAPID_SUBJECT"]

@@ -1,0 +1,137 @@
+
+{% extends "app/base_app.html" %}
+
+{% block title %}Dashboard – To-Do List App{% endblock %}
+
+{% block app_content %}
+<section class="page-head">
+    <div>
+        <h1>Good day, {{ display_name }}!</h1>
+        <p class="muted">{{ today|date:"l, j F Y" }}</p>
+    </div>
+</section>
+
+<section class="card hero" aria-labelledby="dashboard-heading">
+    <div>
+        <h2 id="dashboard-heading">Make today count.</h2>
+        <p class="hero-sub">
+            You have {{ open_tasks }} open
+            task{{ open_tasks|pluralize }} to work on.
+        </p>
+    </div>
+
+    <div
+        class="ring"
+        role="img"
+        aria-label="{{ progress_percent }} percent of your tasks completed"
+        style="--p: {{ progress_percent }};"
+    >
+        <b>{{ progress_percent }}%</b>
+        <span>Completed</span>
+    </div>
+</section>
+
+<section class="stats" aria-label="Task statistics">
+    <article class="card stat">
+        <span class="stat-ico">
+            <svg class="ico" aria-hidden="true"><use href="#i-all"></use></svg>
+        </span>
+        <div>
+            <b>{{ total_tasks }}</b>
+            <small>Total tasks</small>
+        </div>
+    </article>
+
+    <article class="card stat">
+        <span class="stat-ico">
+            <svg class="ico" aria-hidden="true"><use href="#i-home"></use></svg>
+        </span>
+        <div>
+            <b>{{ open_tasks }}</b>
+            <small>Open tasks</small>
+        </div>
+    </article>
+
+    <article class="card stat">
+        <span class="stat-ico">
+            <svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>
+        </span>
+        <div>
+            <b>{{ completed_tasks }}</b>
+            <small>Completed tasks</small>
+        </div>
+    </article>
+</section>
+
+<section class="split">
+    <div>
+        <div class="page-head">
+            <div>
+                <h2>My Lists</h2>
+                <p class="muted">Your personal task collections.</p>
+            </div>
+        </div>
+
+        {% if lists %}
+            <div class="grid">
+                {% for todo_list in lists %}
+                    <article class="card list-card">
+                        <header>
+                            <span class="list-badge">
+                                <svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg>
+                            </span>
+                            <h3 class="list-open">{{ todo_list.name }}</h3>
+                        </header>
+
+                        {% widthratio todo_list.completed_tasks todo_list.total_tasks 100 as list_progress %}
+
+                        <div
+                            class="bar"
+                            role="img"
+                            aria-label="{{ todo_list.completed_tasks }} of {{ todo_list.total_tasks }} tasks completed"
+                        >
+                            <i style="width: {% if todo_list.total_tasks %}{{ list_progress }}{% else %}0{% endif %}%;"></i>
+                        </div>
+
+                        <div class="meta">
+                            <span>
+                                {{ todo_list.completed_tasks }}/{{ todo_list.total_tasks }} completed
+                            </span>
+                            <span>{{ list_progress|default:"0" }}%</span>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card empty">
+                <svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg>
+                <h3>No lists yet</h3>
+                <p>Create your first list to start organising your tasks.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <div>
+        <h2>Up next</h2>
+        <p class="muted">Your next outstanding tasks.</p>
+
+        {% if up_next %}
+            <ul class="tasks">
+                {% for task in up_next %}
+                    <li class="card task">
+                        <span class="tick" aria-hidden="true"></span>
+                        <span class="task-text">{{ task.text }}</span>
+                        <span class="chip">{{ task.todo_list.name }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="card empty">
+                <svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>
+                <h3>All caught up!</h3>
+                <p>You have no outstanding tasks.</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
