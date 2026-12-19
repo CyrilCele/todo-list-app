@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}To-Do List App – Plan. Organise. Achieve.{% endblock %}
+{% block body_class %}is-welcome{% endblock %}
+
+{% block content %}
+{% include "includes/icons.html" %}
+
+<div class="welcome">
+    <header class="w-nav">
+        <a class="brand" href="{% url 'home' %}" aria-label="To-Do List App home">
+            <svg class="ico" aria-hidden="true"><use href="#i-logo"></use></svg>
+            <span>To-Do List App</span>
+        </a>
+
+        <nav class="w-links" aria-label="Page sections">
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+        </nav>
+
+        <div class="w-actions">
+            <a class="btn" href="{% url 'login' %}">Sign in</a>
+            <a class="btn primary" href="{% url 'register' %}">Get started</a>
+        </div>
+    </header>
+
+    <main>
+        <section class="w-hero">
+            <div>
+                <h1>Plan. Organise. <span>Achieve.</span></h1>
+                <p class="lead">
+                    To-Do List App helps you organise projects, errands and goals
+                    into manageable lists, so you can focus on what matters next.
+                </p>
+                <div class="w-cta">
+                    <a class="btn primary" href="{% url 'register' %}">Create a free account</a>
+                    <a class="btn" href="{% url 'login' %}">Sign in</a>
+                </div>
+            </div>
+
+            <div class="card w-demo" aria-label="An overview of the app's task management features">
+                <div class="meta">
+                    <b>Your workspace</b>
+                    <span>Stay organised</span>
+                </div>
+                <div class="row">
+                    <svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg>
+                    <span>Keep tasks in organised lists</span>
+                </div>
+                <div class="row">
+                    <svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>
+                    <span>Track completed work</span>
+                </div>
+                <div class="row">
+                    <svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg>
+                    <span>Find tasks when you need them</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="w-section" id="features" aria-labelledby="features-title">
+            <h2 id="features-title">Everything you need to stay on top of your work</h2>
+            <p>Practical tools for managing tasks and lists in one place.</p>
+
+            <div class="features">
+                <article class="card feature feature--lists">
+                    <span class="stat-ico"><svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg></span>
+                    <h3>Multiple lists</h3>
+                    <p>Organise work, home and personal projects in separate lists.</p>
+                </article>
+
+                <article class="card feature feature--capture">
+                    <span class="stat-ico"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span>
+                    <h3>Fast task capture</h3>
+                    <p>Add tasks, update details and remove items when plans change.</p>
+                </article>
+
+                <article class="card feature feature--progress">
+                    <span class="stat-ico"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                    <h3>Visible progress</h3>
+                    <p>Mark tasks complete and keep track of your progress.</p>
+                </article>
+
+                <article class="card feature feature--filters">
+                    <span class="stat-ico"><svg class="ico" aria-hidden="true"><use href="#i-search"></use></svg></span>
+                    <h3>Filters and search</h3>
+                    <p>Find tasks and focus on the work that needs your attention.</p>
+                </article>
+
+                <article class="card feature feature--screens">
+                    <span class="stat-ico"><svg class="ico" aria-hidden="true"><use href="#i-all"></use></svg></span>
+                    <h3>Responsive design</h3>
+                    <p>Use the application on desktop, tablet and mobile screens.</p>
+                </article>
+
+                <article class="card feature feature--accounts">
+                    <span class="stat-ico"><svg class="ico" aria-hidden="true"><use href="#i-logo"></use></svg></span>
+                    <h3>Personal accounts</h3>
+                    <p>Sign in securely and keep your lists associated with your account.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="w-section" id="how" aria-labelledby="how-title">
+            <h2 id="how-title">How it works</h2>
+            <p>Get started with three simple steps.</p>
+
+            <ol class="steps">
+                <li class="card">
+                    <h3>Create a list</h3>
+                    <p>Organise a project, a place or a personal goal into its own list.</p>
+                </li>
+                <li class="card">
+                    <h3>Add your tasks</h3>
+                    <p>Break your plans into manageable tasks that you can update as you go.</p>
+                </li>
+                <li class="card">
+                    <h3>Track your progress</h3>
+                    <p>Complete tasks and see how much you have accomplished.</p>
+                </li>
+            </ol>
+        </section>
+
+        <section class="card w-cta-band">
+            <h2>Ready to get organised?</h2>
+            <p>Create your account and start organising your tasks.</p>
+            <a class="btn primary" href="{% url 'register' %}">Get started</a>
+        </section>
+    </main>
+
+    <footer class="w-foot">
+        &copy; {% now "Y" %} To-Do List App.
+    </footer>
+</div>
+{% endblock %}

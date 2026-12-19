@@ -1,0 +1,128 @@
+{% load static %}
+
+{% if tasks %}
+    <ul class="tasks" id="task-list">
+        {% for task in tasks %}
+            <li
+                class="card task{% if task.is_completed %} done{% endif %}{% if task.priority %} is-prio{% endif %}"
+                data-task-id="{{ task.pk }}"
+                data-list-id="{{ task.todo_list_id }}"
+            >
+                <input
+                    class="tick"
+                    type="checkbox"
+                    data-task-action="toggle"
+                    {% if task.is_completed %}checked{% endif %}
+                    aria-label="{% if task.is_completed %}Mark incomplete{% else %}Mark complete{% endif %}: {{ task.text }}"
+                >
+
+                <div class="task-body">
+                    <span class="task-text">{{ task.text }}</span>
+                    <input
+                        class="edit-input"
+                        type="text"
+                        maxlength="500"
+                        value="{{ task.text }}"
+                        aria-label="Edit task"
+                        hidden
+                    >
+
+                    <span class="task-meta">
+                        {% if task.priority %}
+                            <span class="badge prio">
+                                <svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>
+                                Priority
+                            </span>
+                        {% endif %}
+
+                        {% if show_list %}
+                            <a class="chip" href="{% url 'list_detail' task.todo_list.pk %}">
+                                {{ task.todo_list.name }}
+                            </a>
+                        {% endif %}
+                        {% if task.reminder %}
+                            <span class="badge">
+                                <svg class="ico" aria-hidden="true"><use href="#i-bell"></use></svg>
+                                {{ task.reminder.scheduled_at|date:"M j, Y H:i" }}
+                                ({{ task.reminder.email_status }} / {{ task.reminder.push_status }})
+                            </span>
+                        {% endif %}
+                    </span>
+                </div>
+
+                <span class="task-actions">
+                    <button
+                        class="icon-btn prio-btn"
+                        type="button"
+                        data-task-action="priority"
+                        aria-pressed="{{ task.priority|yesno:'true,false' }}"
+                        aria-label="{% if task.priority %}Remove priority{% else %}Mark as priority{% endif %}"
+                        title="Toggle priority"
+                    >
+                        <svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>
+                    </button>
+
+                    {% if not task.is_completed %}
+                        <button
+                            class="icon-btn"
+                            type="button"
+                            data-task-action="reminder"
+                            aria-label="{% if task.reminder %}Change reminder{% else %}Set reminder{% endif %}"
+                            title="{% if task.reminder %}Change reminder{% else %}Set reminder{% endif %}"
+                        >
+                            <svg class="ico" aria-hidden="true"><use href="#i-bell"></use></svg>
+                        </button>
+                    {% endif %}
+
+                    <button
+                        class="icon-btn"
+                        type="button"
+                        data-task-action="edit"
+                        aria-label="Edit task"
+                        title="Edit task"
+                    >
+                        <svg class="ico" aria-hidden="true"><use href="#i-edit"></use></svg>
+                    </button>
+
+                    <button
+                        class="icon-btn del"
+                        type="button"
+                        data-task-action="delete"
+                        aria-label="Delete task"
+                        title="Delete task"
+                    >
+                        <svg class="ico" aria-hidden="true"><use href="#i-trash"></use></svg>
+                    </button>
+                </span>
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <div class="card empty" id="task-empty">
+        <svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>
+
+        <h3>
+            {% if completed_only %}
+                Nothing completed yet
+            {% elif todo_list %}
+                This list is empty
+            {% else %}
+                No tasks yet
+            {% endif %}
+        </h3>
+
+        <p>
+            {% if completed_only %}
+                Tasks you complete will appear here.
+            {% elif todo_list %}
+                Add your first task to start organising this list.
+            {% else %}
+                Add tasks to one of your lists to see them here.
+            {% endif %}
+        </p>
+
+        {% if not todo_list %}
+            <a class="btn" href="{% url 'lists' %}">View my lists</a>
+        {% endif %}
+    </div>
+{% endif %}

@@ -10,6 +10,7 @@ REGISTER_URL = "/api/v1/auth/register/"
 LOGIN_URL = "/api/v1/auth/login/"
 LOGOUT_URL = "/api/v1/auth/logout/"
 ME_URL = "/api/v1/auth/me/"
+PUSH_SUBSCRIPTIONS_URL = "/api/v1/auth/push-subscriptions/"
 
 EMAIL = "zee@example.com"
 PASSWORD = "correct-horse-battery"
@@ -200,7 +201,14 @@ class TestMe:
         assert response.status_code == 200
         assert response.json() == {
             "authenticated": True,
-            "user": {"id": user.id, "email": EMAIL},
+            "user": {
+                "id": user.id,
+                "email": EMAIL,
+                "theme": "light",
+                "accent_color": "#0284c7",
+                "push_notifications_enabled": False,
+                "email_reminders_enabled": True,
+            },
         }
 
 
@@ -262,3 +270,276 @@ class TestCsrf:
         )
         assert login.status_code == 200
         assert csrf_client.get(ME_URL).json()["authenticated"] is True
+
+
+class TestPushSubscriptions:
+    def test_authenticated_user_can_register_subscription(self, api_client, user):
+        api_client.force_login(user)
+        payload = {
+            "endpoint": "https://push.example.com/subscription/123",
+            "p256dh": "test-public-key",
+            "auth": "test-auth-secret",
+            "user_agent": "Test Browser",
+        }
+
+        response = api_client.post(PUSH_SUBSCRIPTIONS_URL, payload, format="json")
+
+        assert response.status_code == 201
+        assert response.json()["endpoint"] == payload["endpoint"]
+        assert response.json()["user_agent"] == "Test Browser"
+        assert user.push_subscriptions.count() == 1
+
+    def test_user_can_list_only_their_own_subscriptions(self, api_client, user):
+        from apps.accounts.models import PushSubscription
+
+        another_user = User.objects.create_user(
+            email="another@example.com",
+            password=PASSWORD,
+        )
+        PushSubscription.objects.create(
+            user=user,
+            endpoint="https://push.example.com/first",
+            p256dh="first-key",
+            auth="first-auth",
+        )
+        PushSubscription.objects.create(
+            user=another_user,
+            endpoint="https://push.example.com/second",
+            p256dh="second-key",
+            auth="second-auth",
+        )
+        api_client.force_login(user)
+
+        response = api_client.get(PUSH_SUBSCRIPTIONS_URL)
+
+        assert response.status_code == 200
+        assert len(response.json()) == 1
+        assert response.json()[0]["endpoint"] == ("https://push.example.com/first")
+
+    def test_registering_existing_owned_endpoint_updates_keys(self, api_client, user):
+        api_client.force_login(user)
+        endpoint = "https://push.example.com/subscription/123"
+        original = {
+            "endpoint": endpoint,
+            "p256dh": "old-key",
+            "auth": "old-auth",
+        }
+        api_client.post(PUSH_SUBSCRIPTIONS_URL, original, format="json")
+
+        updated = {
+            "endpoint": endpoint,
+            "p256dh": "new-key",
+            "auth": "new-auth",
+            "user_agent": "Updated Browser",
+        }
+        response = api_client.post(PUSH_SUBSCRIPTIONS_URL, updated, format="json")
+
+        assert response.status_code == 200
+        assert response.json()["p256dh"] == "new-key"
+        assert response.json()["auth"] == "new-auth"
+        assert response.json()["user_agent"] == "Updated Browser"
+        assert user.push_subscriptions.count() == 1
+
+    def test_another_user_cannot_claim_existing_endpoint(self, api_client, user):
+        another_user = User.objects.create_user(
+            email="another@example.com",
+            password=PASSWORD,
+        )
+        api_client.force_login(user)
+        payload = {
+            "endpoint": "https://push.example.com/shared",
+            "p256dh": "first-key",
+            "auth": "first-auth",
+        }
+        assert (
+            api_client.post(PUSH_SUBSCRIPTIONS_URL, payload, format="json").status_code
+            == 201
+        )
+
+        api_client.force_login(another_user)
+        response = api_client.post(
+            PUSH_SUBSCRIPTIONS_URL,
+            {
+                **payload,
+                "p256dh": "attempted-key",
+            },
+            format="json",
+        )
+
+        assert response.status_code == 409
+        assert user.push_subscriptions.count() == 1
+        assert another_user.push_subscriptions.count() == 0
+
+    def test_user_can_delete_their_own_subscription(self, api_client, user):
+        api_client.force_login(user)
+        payload = {
+            "endpoint": "https://push.example.com/delete-me",
+            "p256dh": "test-key",
+            "auth": "test-auth",
+        }
+        created = api_client.post(PUSH_SUBSCRIPTIONS_URL, payload, format="json")
+        subscription_id = created.json()["id"]
+
+        response = api_client.delete(f"{PUSH_SUBSCRIPTIONS_URL}{subscription_id}/")
+
+        assert response.status_code == 204
+        assert user.push_subscriptions.count() == 0
+
+    def test_user_cannot_delete_another_users_subscription(self, api_client, user):
+        from apps.accounts.models import PushSubscription
+
+        another_user = User.objects.create_user(
+            email="another@example.com",
+            password=PASSWORD,
+        )
+        subscription = PushSubscription.objects.create(
+            user=another_user,
+            endpoint="https://push.example.com/protected",
+            p256dh="test-key",
+            auth="test-auth",
+        )
+        api_client.force_login(user)
+
+        response = api_client.delete(f"{PUSH_SUBSCRIPTIONS_URL}{subscription.id}/")
+
+        assert response.status_code == 404
+        assert PushSubscription.objects.filter(pk=subscription.pk).exists()
+
+    def test_non_https_endpoint_is_rejected(self, api_client, user):
+        api_client.force_login(user)
+        response = api_client.post(
+            PUSH_SUBSCRIPTIONS_URL,
+            {
+                "endpoint": "http://push.example.com/insecure",
+                "p256dh": "test-key",
+                "auth": "test-auth",
+            },
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert user.push_subscriptions.count() == 0
+
+    def test_missing_subscription_keys_are_rejected(self, api_client, user):
+        api_client.force_login(user)
+        response = api_client.post(
+            PUSH_SUBSCRIPTIONS_URL,
+            {"endpoint": "https://push.example.com/incomplete"},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert user.push_subscriptions.count() == 0
+
+    @pytest.mark.parametrize(
+        ("method", "url", "payload"),
+        [
+            ("get", PUSH_SUBSCRIPTIONS_URL, None),
+            (
+                "post",
+                PUSH_SUBSCRIPTIONS_URL,
+                {
+                    "endpoint": "https://push.example.com/anonymous",
+                    "p256dh": "test-key",
+                    "auth": "test-auth",
+                },
+            ),
+            ("delete", f"{PUSH_SUBSCRIPTIONS_URL}1/", None),
+        ],
+    )
+    def test_unauthenticated_requests_are_rejected(
+        self, api_client, method, url, payload
+    ):
+        response = (
+            getattr(api_client, method)(
+                url,
+                payload,
+                format="json",
+            )
+            if payload is not None
+            else getattr(api_client, method)(url)
+        )
+
+        assert response.status_code == 401
+
+    def test_registration_requires_csrf_token(self, csrf_client, user):
+        csrf_client.force_login(user)
+        response = csrf_client.post(
+            PUSH_SUBSCRIPTIONS_URL,
+            {
+                "endpoint": "https://push.example.com/csrf",
+                "p256dh": "test-key",
+                "auth": "test-auth",
+            },
+            format="json",
+        )
+
+        assert response.status_code == 403
+        assert user.push_subscriptions.count() == 0
+
+
+class TestPushPublicKey:
+    def test_public_key_is_available_without_authentication(self, api_client, settings):
+        import base64
+
+        from cryptography.hazmat.primitives import serialization
+        from py_vapid import Vapid
+
+        vapid = Vapid()
+        vapid.generate_keys()
+
+        settings.WEBPUSH_VAPID_PRIVATE_KEY = vapid.private_pem().decode()
+        settings.WEBPUSH_VAPID_SUBJECT = "mailto:test@example.com"
+
+        from apps.accounts.services.vapid import _load_vapid
+
+        _load_vapid.cache_clear()
+
+        try:
+            response = api_client.get("/api/v1/auth/push-public-key/")
+        finally:
+            _load_vapid.cache_clear()
+
+        assert response.status_code == 200
+
+        public_key = base64.urlsafe_b64decode(response.data["public_key"] + "=")
+        expected_key = vapid._public_key.public_bytes(
+            encoding=serialization.Encoding.X962,
+            format=serialization.PublicFormat.UncompressedPoint,
+        )
+
+        assert public_key == expected_key
+        assert len(public_key) == 65
+        assert "private_key" not in response.data
+        assert "private_pem" not in response.data
+
+    def test_missing_private_key_returns_service_unavailable(
+        self, api_client, settings
+    ):
+        from apps.accounts.services.vapid import _load_vapid
+
+        settings.WEBPUSH_VAPID_PRIVATE_KEY = ""
+        _load_vapid.cache_clear()
+
+        try:
+            response = api_client.get("/api/v1/auth/push-public-key/")
+        finally:
+            _load_vapid.cache_clear()
+
+        assert response.status_code == 503
+        assert response.data == {"error": "Push notifications are not configured."}
+
+    def test_invalid_private_key_returns_service_unavailable(
+        self, api_client, settings
+    ):
+        from apps.accounts.services.vapid import _load_vapid
+
+        settings.WEBPUSH_VAPID_PRIVATE_KEY = "not-a-valid-key"
+        _load_vapid.cache_clear()
+
+        try:
+            response = api_client.get("/api/v1/auth/push-public-key/")
+        finally:
+            _load_vapid.cache_clear()
+
+        assert response.status_code == 503

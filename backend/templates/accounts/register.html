@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Create an account – To-Do List App{% endblock %}
+{% block body_class %}is-auth{% endblock %}
+
+{% block content %}
+{% include "includes/icons.html" %}
+
+<main class="auth">
+    <section class="auth-card" aria-labelledby="register-title">
+        <a class="link back-home" href="{% url 'home' %}">
+            <svg class="ico" aria-hidden="true"><use href="#i-back"></use></svg>
+            Back to home
+        </a>
+
+        <div class="brand">
+            <svg class="ico" aria-hidden="true"><use href="#i-logo"></use></svg>
+            <span>To-Do List App</span>
+        </div>
+
+        <h1 id="register-title">Create your account</h1>
+        <p class="muted">Free to start. Your lists stay organised.</p>
+
+        {% if form.non_field_errors %}
+            <div class="form-msg" role="alert">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'register' %}">
+            {% csrf_token %}
+
+            {% for field in form %}
+                <label for="{{ field.id_for_label }}">
+                    {{ field.label }}
+                    {{ field }}
+                </label>
+                {% for error in field.errors %}
+                    <p class="form-msg" role="alert">{{ error }}</p>
+                {% endfor %}
+            {% endfor %}
+
+            <button type="submit" class="btn primary block">
+                Create account
+            </button>
+        </form>
+
+        <p class="switch">
+            Already registered?
+            <a class="link" href="{% url 'login' %}">Sign in</a>
+        </p>
+    </section>
+</main>
+{% endblock %}

@@ -6,6 +6,7 @@ dependencies = [
     "django>=5.2,<6.0",
     "django-environ>=0.14.0",
     "djangorestframework>=3.16,<4.0",
+    "pywebpush>=2.5,<3",
 ]
 
 [dependency-groups]
