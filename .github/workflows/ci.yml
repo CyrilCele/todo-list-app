@@ -18,8 +18,9 @@ concurrency:
 
 jobs:
   quality:
-    name: Code Quality
+    name: Backend Quality and Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Check out repository
@@ -43,3 +44,15 @@ jobs:
 
       - name: Check Ruff formatting
         run: uv run ruff format --check .
+
+      - name: Run backend tests with coverage
+        run: uv run coverage run --source=backend/apps,backend/config -m pytest -v
+
+      - name: Enforce minimum test coverage
+        run: uv run coverage report --fail-under=85
+
+      - name: Check Django configuration
+        run: uv run python backend/manage.py check
+
+      - name: Check migration consistency
+        run: uv run python backend/manage.py makemigrations --check --dry-run
