@@ -2,7 +2,11 @@
 
 from django.http import JsonResponse
 from rest_framework import status
-from rest_framework.exceptions import AuthenticationFailed, NotAuthenticated
+from rest_framework.exceptions import (
+    AuthenticationFailed,
+    NotAuthenticated,
+    PermissionDenied,
+)
 from rest_framework.views import exception_handler
 
 CSRF_MESSAGE = "Your session expired. Please refresh the page and try again."
@@ -33,7 +37,9 @@ def api_exception_handler(exc, context):
     if isinstance(exc, NotAuthenticated | AuthenticationFailed):
         response.status_code = status.HTTP_401_UNAUTHORIZED
         message = NOT_SIGNED_IN_MESSAGE
-    elif response.status_code == status.HTTP_403_FORBIDDEN:
+    elif isinstance(exc, PermissionDenied) and str(exc.detail).startswith(
+        "CSRF Failed:"
+    ):
         message = CSRF_MESSAGE
     else:
         message = first_message(response.data)
