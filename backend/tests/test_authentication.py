@@ -50,9 +50,7 @@ def csrf_client():
 @pytest.fixture
 def user():
     user = User.objects.create_user(email=EMAIL, password=PASSWORD)
-    EmailAddress.objects.create(
-        user=user, email=EMAIL, primary=True, verified=True
-    )
+    EmailAddress.objects.create(user=user, email=EMAIL, primary=True, verified=True)
     return user
 
 

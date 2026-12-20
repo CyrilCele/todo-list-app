@@ -110,9 +110,7 @@ class TestPasswordReset:
         )
 
         assert response.status_code == 302
-        assert User.objects.get(pk=user.pk).check_password(
-            "a-new-secure-password"
-        )
+        assert User.objects.get(pk=user.pk).check_password("a-new-secure-password")
         assert not User.objects.get(pk=user.pk).check_password(PASSWORD)
 
         login_response = client.post(

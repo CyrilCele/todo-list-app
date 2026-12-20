@@ -87,7 +87,6 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         return context
 
 
-
 def resend_verification_page(request):
     """Resend email verification without revealing whether an account exists."""
 
@@ -130,6 +129,7 @@ def resend_verification_page(request):
         return redirect("resend_verification")
 
     return render(request, "accounts/resend_verification.html")
+
 
 def login_page(request):
     """Authenticate users through the Django session framework."""
