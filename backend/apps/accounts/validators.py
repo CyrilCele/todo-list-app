@@ -30,3 +30,34 @@ def validate_non_disposable_email(value):
             "Please use a permanent email address so you can verify your account "
             "and recover your password."
         )
+
+
+class PasswordComplexityValidator:
+    """Require mixed-case letters, a digit, and a non-alphanumeric symbol."""
+
+    def validate(self, password, user=None):
+        requirements = (
+            (any(char.isupper() for char in password), "an uppercase letter"),
+            (any(char.islower() for char in password), "a lowercase letter"),
+            (any(char.isdigit() for char in password), "a number"),
+            (
+                any(not char.isalnum() and not char.isspace() for char in password),
+                "a special character",
+            ),
+        )
+        missing = [label for valid, label in requirements if not valid]
+
+        if missing:
+            from django.core.exceptions import ValidationError
+
+            raise ValidationError(
+                "Password must contain " + ", ".join(missing) + ".",
+                code="password_complexity",
+            )
+
+    def get_help_text(self):
+        return (
+            "Your password must contain at least 8 characters, "
+            "an uppercase letter, a lowercase letter, a number, "
+            "and a special character."
+        )

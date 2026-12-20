@@ -124,8 +124,9 @@
         {% if up_next %}
             <ul class="tasks">
                 {% for task in up_next %}
-                    <li class="card task">
-                        <span class="tick" aria-hidden="true"></span>
+                    <li class="card task" data-task-id="{{ task.pk }}" data-list-id="{{ task.todo_list_id }}">
+                        <input class="tick" type="checkbox" data-dashboard-toggle
+                               aria-label="Mark {{ task.text }} complete">
                         <span class="task-text">{{ task.text }}</span>
                         <span class="chip">{{ task.todo_list.name }}</span>
                     </li>
@@ -138,6 +139,20 @@
                 <p>You have no outstanding tasks.</p>
             </div>
         {% endif %}
+
+        {% if recently_completed %}
+            <h2 class="section-heading">Recently completed</h2>
+            <ul class="tasks">
+                {% for task in recently_completed %}
+                    <li class="card task done" data-task-id="{{ task.pk }}" data-list-id="{{ task.todo_list_id }}">
+                        <input class="tick" type="checkbox" checked data-dashboard-toggle
+                               aria-label="Reopen {{ task.text }}">
+                        <span class="task-text">{{ task.text }}</span>
+                        <span class="chip">{{ task.todo_list.name }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
     </div>
 </section>
 {% endblock %}
@@ -146,4 +161,5 @@
 {{ block.super }}
 {% load static %}
 <script src="{% static 'js/lists.js' %}" defer></script>
+<script src="{% static 'js/dashboard.js' %}" defer></script>
 {% endblock %}

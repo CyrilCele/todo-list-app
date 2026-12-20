@@ -25,7 +25,7 @@ ME_URL = "/api/v1/auth/me/"
 PUSH_SUBSCRIPTIONS_URL = "/api/v1/auth/push-subscriptions/"
 
 EMAIL = "zee@example.com"
-PASSWORD = "correct-horse-battery"
+PASSWORD = "Correct-Horse-42!"
 
 REQUIRED = "Email and password are required."
 INVALID_EMAIL = "Please enter a valid email address."
@@ -135,6 +135,10 @@ class TestRegistration:
             "password",
             "12345678",
             "zee@example.com",
+            "lowercase-only",
+            "UPPERCASE-ONLY",
+            "No-Digits!",
+            "NoSpecial123",
         ],
     )
     def test_configured_password_validators_reject_weak_passwords(

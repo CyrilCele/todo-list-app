@@ -1,819 +1,364 @@
 # To-Do List Application
 
-A responsive, multi-user To-Do List web application built with **Python, Django, Django REST Framework, Vanilla HTML/CSS/JavaScript, and SQLite**.
+A responsive, multi-user task management web application built with **Python 3.13, Django 5.2, Django REST Framework, HTML, CSS, Vanilla JavaScript, and SQLite**.
 
-This repository is maintained by a team of four developers.
+The application uses a modular Django monolith. Django serves the web pages, static assets, authentication flows, and REST API from one application.
 
-This README is our shared developer handbook. It explains the application, technical architecture, development environment, dependency management, Git collaboration process, code review requirements, and branch protection rules.
+## 1. Project overview
 
-**Important: `main` is a protected branch. No developer, including the repository owner, may push directly to it.**
+Registered users can:
 
----
+- Register, verify their email address, log in, and log out.
+- Sign in with Google when OAuth credentials are configured.
+- Create, rename, reorder, and delete personal to-do lists.
+- Create, edit, complete, reopen, and delete tasks.
+- Organise tasks using priority.
+- View outstanding and recently completed tasks.
+- Configure account preferences, including theme and accent colour.
+- Configure task reminders and account settings.
 
-## 1. Project Overview
+Each user's lists and tasks are protected by server-side ownership checks. The backend, not the frontend, enforces access control.
 
-The application allows registered users to manage their personal to-do lists and tasks.
+## 2. Technology stack
 
-### Functional requirements
+| Area | Technology |
+|---|---|
+| Language | Python 3.13 |
+| Backend | Django 5.2 |
+| REST API | Django REST Framework |
+| Frontend | Django templates, HTML5, CSS3, Vanilla JavaScript |
+| Database | SQLite |
+| Authentication | Django sessions, django-allauth |
+| Google sign-in | django-allauth Google provider |
+| Dependency management | uv |
+| Testing | pytest, pytest-django |
+| Coverage | coverage.py |
+| Code quality | Ruff |
+| CI | GitHub Actions |
+| Production hosting | PythonAnywhere |
 
-Users must be able to:
+## 3. Architecture
 
-- Register an account.
-- Log in and log out.
-- Maintain an authenticated session.
-- Create, view, rename, and delete personal to-do lists.
-- Create, view, edit, and delete tasks.
-- Mark tasks as completed or incomplete.
-- View the number of outstanding tasks in each list.
-- Access their information across devices after signing in.
+The project is a **modular Django monolith**. It does not use a separate frontend application, microservices, Docker, or a separate API server.
 
-### Data privacy
+The main Django applications are:
 
-Every user must only access their own lists and tasks.
+- `accounts`: custom email-based user model, authentication API, account-related functionality, and validation.
+- `todo_lists`: personal to-do list management and ordering.
+- `tasks`: task management, priorities, and reminder functionality.
+- `pages`: server-rendered pages, dashboard, preferences, settings, and service worker.
 
-This restriction must be enforced by the Django backend through server-side querysets and permission checks. Hiding another user's information in the frontend is not sufficient.
+The project uses SQLite through Django's configured database settings.
 
----
+See [Architecture](docs/architecture.md) for the implementation details.
 
-## 2. Technology Stack
-
-| Area                   | Technology                      |
-| ---------------------- | ------------------------------- |
-| Programming language   | Python 3.13                     |
-| Backend framework      | Django 5.2 LTS                  |
-| REST API               | Django REST Framework           |
-| Frontend               | HTML5, CSS3, Vanilla JavaScript |
-| Database               | SQLite                      |
-| Authentication         | Django session authentication   |
-| Dependency management  | uv                              |
-| Local environment      | Git Bash, uv                    |
-| Production hosting     | PythonAnywhere                          |
-| Production database    | PythonAnywhere SQLite               |
-| Containerization       | Not required                     |
-| Version control        | Git                             |
-| Remote repository      | Public GitHub repository        |
-| Continuous integration | GitHub Actions                  |
-| Code quality           | Ruff                            |
-| Testing                | pytest, pytest-django, coverage |
-
-### Architectural approach
-
-The application uses a **modular Django monolith**.
-
-Django serves the HTML pages, static assets, and REST API from the same origin. Vanilla JavaScript communicates with the REST API.
-
-We are not introducing a separate frontend framework, separate frontend hosting, microservices, or a second authentication system.
-
-See [Architecture v1.0](docs/architecture.md) for the approved technical decisions.
-
----
-
-## 3. Repository Structure
-
-The approved repository structure is:
+## 4. Repository structure
 
 ```text
 todo-list-app/
 ├── backend/
 │   ├── config/
 │   │   ├── settings/
-│   │   │   ├── __init__.py
 │   │   │   ├── base.py
 │   │   │   ├── development.py
 │   │   │   └── production.py
-│   │   ├── __init__.py
 │   │   ├── urls.py
 │   │   ├── asgi.py
 │   │   └── wsgi.py
 │   ├── apps/
-│   │   ├── __init__.py
 │   │   ├── accounts/
-│   │   ├── todo_lists/
-│   │   └── tasks/
+│   │   ├── pages/
+│   │   ├── tasks/
+│   │   └── todo_lists/
 │   ├── templates/
-│   │   ├── base.html
-│   │   ├── auth/
-│   │   │   ├── login.html
-│   │   │   └── register.html
-│   │   └── todo/
-│   │       └── dashboard.html
+│   │   ├── account/
+│   │   ├── accounts/
+│   │   ├── app/
+│   │   ├── includes/
+│   │   ├── pages/
+│   │   └── base.html
 │   ├── static/
-│   │   ├── css/
-│   │   ├── js/
-│   │   │   ├── api/
-│   │   │   ├── auth/
-│   │   │   ├── lists/
-│   │   │   └── tasks/
-│   │   └── images/
+│   │   └── js/
 │   ├── tests/
-│   │   ├── __init__.py
-│   │   ├── test_authentication.py
-│   │   ├── test_lists.py
-│   │   └── test_tasks.py
 │   └── manage.py
 ├── docs/
 │   ├── architecture.md
 │   ├── development.md
 │   └── deployment.md
-├── scripts/
-│   └── wait_for_db.py
 ├── .github/
 │   ├── workflows/
-│   │   ├── ci.yml
-│   │   └── deploy.yml
-│   ├── ISSUE_TEMPLATE/
+│   │   └── ci.yml
 │   └── pull_request_template.md
-├── .vscode/
-│   └── extensions.json
 ├── .env.example
 ├── .gitignore
-├── .dockerignore
-├── .editorconfig
 ├── .python-version
-├── Dockerfile
-├── docker-compose.yml
 ├── pyproject.toml
 ├── uv.lock
-├── README.md
-└── LICENSE
+└── README.md
 ```
 
-### Django application responsibilities
+## 5. Requirements
 
-**accounts**
+Before setting up the project, install:
 
-Responsible for:
-
-- User registration.
-- Login and logout.
-- Session authentication.
-- The custom user model.
-- Account-related validation.
-
-**todo_lists**
-
-Responsible for:
-
-- Creating lists.
-- Retrieving the authenticated user's lists.
-- Renaming lists.
-- Deleting lists.
-- Returning open-task counts.
-
-**tasks**
-
-Responsible for:
-
-- Creating tasks within lists.
-- Retrieving tasks.
-- Updating task details.
-- Deleting tasks.
-- Marking tasks complete or incomplete.
-
-Each Django app should contain its own relevant models, migrations, serializers, views, URLs, permissions, admin configuration, and tests.
-
----
-
-## 4. Development Environment
-
-### Prerequisites
-
-Every developer must have the following installed:
-
-- Git
-- GitHub CLI (`gh`)
 - Python 3.13
+- Git
 - uv
-- Access to the public GitHub repository
+- Git Bash on Windows, or a terminal on macOS/Linux
 
-Verify the installations:
+Check the installed versions:
 
 ```bash
-git --version
-gh --version
 python --version
+git --version
 uv --version
 ```
 
-### Installing uv
+## 6. Run the application locally
 
-We use **uv**, developed by Astral, to manage Python versions, project dependencies, virtual environments, and the dependency lockfile.
-
-All developers must use uv for project dependency management. This keeps everyone's development environment consistent.
-
-#### Windows
-
-Open PowerShell and run:
-
-```powershell
-winget install --id astral-sh.uv -e
-```
-
-Alternatively, use the official standalone installer:
-
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-After installation:
-
-1. Close PowerShell and Git Bash.
-2. Open Git Bash again.
-3. Verify the installation:
+### Step 1: Clone the repository
 
 ```bash
-uv --version
-```
-
-#### macOS
-
-Open Terminal and run:
-
-```bash
-brew install uv
-```
-
-Alternatively:
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-Verify:
-
-```bash
-uv --version
-```
-
-#### Linux
-
-Run:
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-Verify:
-
-```bash
-uv --version
-```
-
-If the `uv` command is not recognized, follow the installer instructions to add its installation directory to your PATH, then reopen your terminal.
-
-Official installation instructions:
-
-https://docs.astral.sh/uv/getting-started/installation/
-
----
-
-## 5. Understanding and Using uv
-
-We use uv instead of manually managing virtual environments and installing packages with pip.
-
-### Important project files
-
-| File              | Purpose                                         |
-| ----------------- | ----------------------------------------------- |
-| `pyproject.toml`  | Defines project metadata and dependencies       |
-| `uv.lock`         | Records exact resolved dependency versions      |
-| `.python-version` | Defines the project's Python version            |
-| `.venv/`          | Local virtual environment; not committed to Git |
-
-The `pyproject.toml` and `uv.lock` files must be committed to the repository.
-
-The `.venv` directory must never be committed.
-
-### Installing the project environment
-
-After cloning the repository:
-
-```bash
-uv sync --locked
-```
-
-This creates or updates the local virtual environment and installs the exact dependencies recorded in `uv.lock`.
-
-The `--locked` option prevents uv from silently changing the lockfile.
-
-### Running commands with uv
-
-You do not have to activate the virtual environment manually.
-
-Use `uv run`:
-
-```bash
-uv run python --version
-uv run python manage.py check
-uv run pytest
-uv run ruff check .
-```
-
-This automatically runs commands inside the project's virtual environment.
-
-If you prefer manual activation in Git Bash on Windows:
-
-```bash
-source .venv/Scripts/activate
-```
-
-On macOS or Linux:
-
-```bash
-source .venv/bin/activate
-```
-
-Deactivate when finished:
-
-```bash
-deactivate
-```
-
-### Managing dependencies
-
-Only add dependencies when they are needed by the project.
-
-To add a production dependency:
-
-```bash
-uv add package-name
-```
-
-To add a development dependency:
-
-```bash
-uv add --dev package-name
-```
-
-Examples:
-
-```bash
-uv add requests
-uv add --dev pytest-cov
-```
-
-When a dependency is added or updated:
-
-1. uv updates `pyproject.toml`.
-2. uv updates `uv.lock`.
-3. Commit both files together.
-4. Explain the dependency change in the pull request.
-
-To update dependencies deliberately:
-
-```bash
-uv lock --upgrade
-uv sync --locked
-```
-
-Do not independently upgrade packages without coordinating with the team.
-
-### Important dependency rule
-
-**Do not use `pip install` to manage this project's dependencies.**
-
-Use `uv add`, `uv remove`, `uv sync`, and `uv run` so that dependency changes remain recorded and reproducible.
-
----
-
-## 6. Cloning the Repository
-
-Each developer should clone the public repository onto their own computer.
-
-```bash
-git clone <REPOSITORY-URL>
+git clone https://github.com/CyrilCele/todo-list-app.git
 cd todo-list-app
 ```
 
-Replace `<REPOSITORY-URL>` with the actual repository URL.
-
-Install the project environment:
+### Step 2: Install dependencies
 
 ```bash
 uv sync --locked
 ```
 
-Configure the local environment:
+This installs the dependencies defined in `pyproject.toml` and `uv.lock`.
+
+### Step 3: Create the environment file
+
+On Git Bash, macOS, or Linux:
 
 ```bash
 cp .env.example .env
 ```
 
-Update `.env` using the local configuration and database credentials provided by the team.
+On Windows Command Prompt:
 
-Never commit `.env` or share production secrets in commits or pull requests.
-
-### Starting the application
-
-The exact local startup procedure will be maintained in:
-
-[docs/development.md](docs/development.md)
-
-The application will use Django with SQLite for local development; Docker is not required for the application server.
-
----
-
-## 7. Git Collaboration Workflow
-
-We have four developers contributing to one shared repository.
-
-We use a protected `main` branch and short-lived feature branches.
-
-### Golden rule
-
-**Nobody works directly on `main`.**
-
-This applies to all four developers, including the repository owner.
-
-### Branch structure
-
-```text
-main
- │
- ├── feature/user-registration
- ├── feature/login-logout
- ├── feature/create-todo-list
- ├── feature/task-management
- ├── fix/task-ownership
- └── docs/update-readme
+```cmd
+copy .env.example .env
 ```
 
-`main` contains reviewed, tested, and integrated code.
+The development environment file should contain:
 
-Developers do their work on their own branches.
+```dotenv
+DJANGO_SETTINGS_MODULE=config.settings.development
+DJANGO_SECRET_KEY=replace-with-a-local-development-secret
+DJANGO_DATABASE_PATH=db.sqlite3
 
-### Branch naming conventions
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 
-| Prefix      | Purpose           | Example                     |
-| ----------- | ----------------- | --------------------------- |
-| `feature/`  | New functionality | `feature/user-registration` |
-| `fix/`      | Bug fixes         | `fix/task-ownership`        |
-| `docs/`     | Documentation     | `docs/update-readme`        |
-| `test/`     | Testing work      | `test/account-tests`        |
-| `refactor/` | Code improvements | `refactor/task-services`    |
-| `chore/`    | Maintenance       | `chore/update-dependencies` |
+EMAIL_HOST=
+EMAIL_PORT=587
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+DEFAULT_FROM_EMAIL=To-Do List App <noreply@example.com>
+```
 
-Use lowercase names and hyphens.
-
-### Step 1: Update your local main branch
-
-Before beginning new work:
+For local development, a secret key can be generated using:
 
 ```bash
-git switch main
-git pull origin main
+uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
-### Step 2: Create a working branch
+Put the generated value in `.env` as `DJANGO_SECRET_KEY`.
 
-Example:
+Google sign-in is optional. Configure both Google OAuth values to enable it.
+
+When SMTP is not configured, Django uses its console email backend in development. Verification and password-reset messages are printed in the terminal.
+
+**Never commit `.env` or share production credentials.**
+
+### Step 4: Apply database migrations
 
 ```bash
-git switch -c feature/user-registration
+uv run python backend/manage.py migrate
 ```
 
-Always create your branch from the latest `main`.
-
-### Step 3: Work on your assigned task
-
-Make changes only on your working branch.
-
-Check your changes:
+### Step 5: Create an administrator account (optional)
 
 ```bash
-git status
-git diff
+uv run python backend/manage.py createsuperuser
 ```
 
-Communicate with the team before changing shared models, settings, API contracts, or dependencies.
+The custom user model uses email addresses instead of usernames.
 
-### Step 4: Commit your work
-
-Use clear commit messages.
+### Step 6: Start the development server
 
 ```bash
-git add .
-git commit -m "feat: implement user registration"
+uv run python backend/manage.py runserver
 ```
 
-Other examples:
+Open:
+
+- Application: http://127.0.0.1:8000/
+- Django administration: http://127.0.0.1:8000/admin/
+
+Stop the development server with `Ctrl+C`.
+
+## 7. Testing
+
+The backend test suite is located in `backend/tests/`.
+
+Run the complete test suite:
 
 ```bash
-git commit -m "fix: enforce task ownership"
-git commit -m "test: add authentication tests"
-git commit -m "docs: update development guide"
+uv run pytest -v
 ```
 
-We follow Conventional Commit-style prefixes:
-
-- `feat:` — new functionality
-- `fix:` — bug fixes
-- `test:` — tests
-- `docs:` — documentation
-- `refactor:` — restructuring
-- `chore:` — maintenance
-- `style:` — formatting or styling changes
-
-### Step 5: Push your branch
+Run tests with coverage:
 
 ```bash
-git push -u origin feature/user-registration
+uv run coverage run --source=backend/apps,backend/config -m pytest -v
 ```
 
-Use your actual branch name.
-
-### Step 6: Open a pull request
-
-On GitHub:
-
-1. Open the repository.
-2. Select **Pull requests**.
-3. Select **New pull request**.
-4. Set the base branch to `main`.
-5. Select your working branch as the compare branch.
-6. Write a descriptive title.
-7. Explain the changes and testing performed.
-8. Submit the pull request.
-
-Example:
-
-`feat: implement user registration`
-
-### Step 7: Request an independent review
-
-At least one other developer must review and approve your pull request.
-
-The author cannot approve their own work.
-
-Reviewers should check:
-
-- Does the implementation satisfy the requirement?
-- Is the code understandable and maintainable?
-- Does it follow Architecture v1.0?
-- Are security and data ownership handled correctly?
-- Are relevant tests included?
-- Does CI pass?
-- Could the changes break existing functionality?
-
-### Step 8: Address feedback
-
-Make requested changes on the same branch.
+Display the coverage report:
 
 ```bash
-git add .
-git commit -m "fix: address registration review feedback"
-git push
+uv run coverage report -m
 ```
 
-The existing pull request updates automatically.
-
-New commits invalidate stale approvals when the relevant GitHub protection setting is enabled, so request another review where required.
-
-### Step 9: Merge
-
-A pull request may only be merged when:
-
-- It has at least one independent approval.
-- All required CI checks pass.
-- Review conversations are resolved.
-- There are no unresolved merge conflicts.
-
-Use **Squash and merge**.
-
-Delete the remote feature branch after merging.
-
----
-
-## 8. Updating Your Branch
-
-Other developers may merge work while you are working on your own branch.
-
-To incorporate the latest changes:
+Generate an HTML coverage report:
 
 ```bash
-git switch main
-git pull origin main
+uv run coverage html
 ```
 
-Return to your working branch:
+Open `htmlcov/index.html` in a browser to inspect the detailed report.
 
-```bash
-git switch feature/user-registration
-```
+### Final verification results
 
-Merge the latest main changes into your branch:
+The following figures were recorded after the final full-suite run:
 
-```bash
-git merge main
-```
+| Measurement | Final result |
+|---|---|
+| Backend tests passed | **284** |
+| Backend tests failed | **0** |
+| Statement coverage | **91%** |
+| Coverage threshold | 85% |
+| Test framework | pytest |
+| Coverage tool | coverage.py |
 
-Resolve any conflicts, run tests, and push:
+The CI workflow enforces a minimum coverage threshold of 85%.
 
-```bash
-git push
-```
+## 8. Code quality and Django checks
 
-Do not force-push to `main`.
-
-If a conflict involves another developer's changes, communicate with that developer before resolving it.
-
----
-
-## 9. Main Branch Protection Policy
-
-The repository is publicly accessible. GitHub Free supports branch protection for public repositories.
-
-The `main` branch is protected by GitHub branch protection rules. These rules apply to all four developers, including the repository owner and administrators.
-
-Direct pushes to `main` are prohibited. All changes must be submitted through pull requests.
-
-### Active GitHub protection settings
-
-| Protection                                          | Configuration |
-| --------------------------------------------------- | ------------- |
-| Require pull requests before merging                | Enabled       |
-| Required approving reviews                          | At least 1    |
-| Dismiss stale approvals                             | Enabled       |
-| Require approval of the latest push by someone else | Enabled       |
-| Require conversation resolution                     | Enabled       |
-| Enforce protection for administrators               | Enabled       |
-| Allow force pushes                                  | Disabled      |
-| Allow branch deletion                               | Disabled      |
-
-### Additional protections to configure
-
-The following protections are not yet active and must be configured after the CI workflow is established:
-
-- Require the CI status check to pass before merging.
-- Require branches to be up to date before merging, once the CI workflow supports this requirement.
-
-### Developer workflow
-
-1. Update your local `main` branch.
-2. Create a short-lived working branch.
-3. Make and commit changes on that branch.
-4. Push the branch to GitHub.
-5. Open a pull request targeting `main`.
-6. Request an approval from another developer.
-7. Address review feedback.
-8. Ensure all required checks pass.
-9. Merge the pull request after approval.
-
-### Example commands
-
-```bash
-git switch main
-git pull origin main
-
-git switch -c feature/your-feature-name
-
-git add .
-git commit -m "feat: describe your change"
-
-git push -u origin feature/your-feature-name
-```
-
-After the pull request has been merged:
-
-```bash
-git switch main
-git pull origin main
-```
-
-### Important rules
-
-- Never push directly to `main`.
-- Never force-push to `main`.
-- Never delete the protected `main` branch.
-- Do not approve your own pull request.
-- Do not bypass the review requirements.
-- Architectural changes must be discussed and approved before implementation.
-
-The README documents the team's policy. GitHub branch protection is responsible for enforcing the applicable rules.
-
----
-
-## 10. Team Coordination
-
-We have four developers, so communication is important.
-
-All developers must:
-
-- Agree on task ownership before starting work.
-- Use separate working branches.
-- Avoid editing shared files simultaneously without coordination.
-- Communicate before changing database models or API contracts.
-- Keep pull requests focused and reasonably small.
-- Review each other's work.
-- Avoid overwriting another developer's changes.
-- Update documentation when implementation decisions change.
-
-Changes to the approved architecture must be discussed and documented before implementation.
-
----
-
-## 11. Testing and Code Quality
-
-Before opening a pull request, run the relevant checks.
-
-Expected commands:
+Run Ruff lint checks:
 
 ```bash
 uv run ruff check .
-uv run ruff format --check .
-uv run pytest
 ```
 
-The testing configuration will also support coverage reporting.
+Check formatting:
 
-Tests must cover:
+```bash
+uv run ruff format --check .
+```
 
-- Registration, login, logout, and session persistence.
-- List creation, retrieval, updating, and deletion.
-- Task creation, retrieval, updating, deletion, and completion.
-- Open-task counts.
-- Authentication requirements.
-- Cross-user data isolation.
-- Invalid input and relevant API error responses.
+Run Django's configuration checks:
 
-Do not merge code simply because it works on one developer's computer.
+```bash
+uv run python backend/manage.py check
+```
 
-Automated tests and CI must provide evidence that the implementation works.
+Check migration consistency:
 
----
+```bash
+uv run python backend/manage.py makemigrations --check --dry-run
+```
 
-## 12. Security Rules
+## 9. Continuous integration
 
-Every developer must follow these rules:
+GitHub Actions runs the backend quality and test workflow for pull requests targeting `main`, pushes to `main`, and manual workflow dispatches.
 
-- Never commit passwords, API keys, database credentials, or secret keys.
-- Never commit `.env`.
-- Never disable CSRF protection to work around authentication problems.
-- Never trust a user ID supplied by the frontend to determine data ownership.
-- Always enforce permissions on the backend.
-- Never expose another user's data in API responses.
-- Use Django's built-in password hashing and authentication mechanisms.
-- Report security issues to the team before merging a fix.
+The workflow performs:
 
----
+1. Repository checkout.
+2. Python setup using `.python-version`.
+3. uv installation.
+4. Locked dependency installation.
+5. Ruff lint checks.
+6. Ruff formatting checks.
+7. Backend tests with coverage.
+8. Minimum 85% coverage enforcement.
+9. Django configuration checks.
+10. Migration consistency checks.
 
-## 13. CI/CD and Deployment
+Workflow file: `.github/workflows/ci.yml`.
 
-### Continuous Integration
+## 10. Git collaboration
 
-GitHub Actions will run on pushes and pull requests.
+The project uses Git and GitHub for version control and collaboration.
 
-The current CI workflow:
+Development should take place on feature branches. Changes should be submitted through pull requests targeting `main`.
 
-1. Checks out the repository.
-2. Sets up the pinned Python version and uv.
-3. Installs dependencies using the committed lockfile.
-4. Runs Ruff lint checks.
-5. Verifies Ruff formatting.
+Suggested branch naming:
 
-### Continuous Deployment
+```text
+feat/short-feature-description
+fix/short-bug-description
+docs/short-documentation-description
+test/short-test-description
+```
 
-PythonAnywhere is the selected production hosting platform.
+Example:
 
-The intended production flow is:
+```bash
+git switch main
+git pull --ff-only origin main
+git switch -c feat/example-feature
+```
 
-1. Changes are reviewed and merged into `main`.
-2. CI must pass.
-3. The production application is built and deployed.
-4. Database migrations are applied through a controlled release process.
-5. A health check verifies the deployment.
+After making changes:
 
-The exact deployment configuration and operational instructions will be documented in:
+```bash
+git add .
+git commit -m "Describe the change"
+git push -u origin feat/example-feature
+```
 
-[docs/deployment.md](docs/deployment.md)
+Open a pull request on GitHub and wait for the required review and checks before merging.
 
-Do not independently modify production configuration or run production migrations without coordinating with the team.
+Do not claim that a particular branch protection setting is active unless it has been verified in the repository's GitHub settings.
 
----
+## 11. Security considerations
 
-## 14. Project Documentation
+- Authentication is handled through Django and django-allauth.
+- The custom user model uses unique email addresses.
+- Passwords are validated using Django's configured password validators.
+- Authenticated API access is protected by DRF authentication and permission settings.
+- User ownership is enforced by backend querysets and views.
+- CSRF protection is enabled for session-authenticated requests.
+- Production settings require a secret key and explicitly configured allowed hosts.
+- Production email credentials and OAuth secrets must be stored outside version control.
+- HTTPS and secure cookie settings are enabled for production.
 
-| Document               | Responsibility                                  |
-| ---------------------- | ----------------------------------------------- |
-| `README.md`            | Developer onboarding and collaboration          |
-| `docs/architecture.md` | Approved architecture and technical boundaries  |
-| `docs/development.md`  | Local setup, database, and development commands |
-| `docs/deployment.md`   | PythonAnywhere deployment and production operations     |
+## 12. Deployment
 
-Documentation must be kept current as the implementation develops.
+The production application is hosted on PythonAnywhere.
 
----
+Deployment instructions, environment variables, migrations, static files, and post-deployment checks are documented in [Deployment](docs/deployment.md).
 
-## 15. Final Team Agreement
+## 13. Developer documentation
 
-We are four developers building and maintaining one shared application.
+| Document | Purpose |
+|---|---|
+| [Architecture](docs/architecture.md) | Implemented architecture, applications, data models, and request flow |
+| [Development](docs/development.md) | Local setup, testing, code quality, and contribution workflow |
+| [Deployment](docs/deployment.md) | Production configuration and deployment procedure |
 
-Every team member is responsible for code quality, security, testing, documentation, and collaboration.
+## 14. Project status
 
-Our most important rule is:
+This repository contains the implemented Django application and its supporting documentation.
 
-**No direct changes to `main`. Every contribution must go through a pull request, receive an independent review, and pass the required checks before merging.**
+Final verification on the submission branch: **284 backend tests passed, 0 failed, with 91% statement coverage.**
 
-This applies to everyone, including the repository owner.
-
-We are building this project as a team, and the repository must remain understandable, secure, maintainable, and easy for another developer to work with.

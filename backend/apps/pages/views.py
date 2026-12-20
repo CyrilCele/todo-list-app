@@ -81,6 +81,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                     .select_related("todo_list")
                     .order_by("-priority", "-created_at", "id")[:5]
                 ),
+                "recently_completed": (
+                    Task.objects.filter(
+                        todo_list__user=user,
+                        is_completed=True,
+                    )
+                    .select_related("todo_list")
+                    .order_by("-created_at", "id")[:5]
+                ),
             }
         )
 
