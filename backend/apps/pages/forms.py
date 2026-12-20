@@ -4,6 +4,9 @@ from django import forms
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from allauth.account.models import EmailAddress
+
+from apps.accounts.validators import validate_non_disposable_email
 
 User = get_user_model()
 
@@ -50,6 +53,17 @@ class LoginForm(forms.Form):
             if self.user is None:
                 raise ValidationError("Incorrect password. Please try again.")
 
+            if not EmailAddress.objects.filter(
+                user=self.user,
+                email__iexact=normalized_email,
+                verified=True,
+            ).exists():
+                self.user = None
+                raise ValidationError(
+                    "Please verify your email address before signing in. "
+                    "Check your inbox for the confirmation link."
+                )
+
         return cleaned_data
 
 
@@ -87,6 +101,7 @@ class RegistrationForm(forms.Form):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise ValidationError("An account with this email already exists.")
+        validate_non_disposable_email(email)
         return email
 
     def clean(self):

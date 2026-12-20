@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Manage email address – To-Do List App{% endblock %}
+{% block body_class %}is-auth{% endblock %}
+{% block content %}
+{% include "includes/icons.html" %}
+<main class="auth">
+    <section class="auth-card">
+        <div class="brand"><span>To-Do List App</span></div>
+        <h1>Manage your email address</h1>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="form-msg" role="status">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+        {% if user.emailaddress_set.all %}
+            {% for emailaddress in user.emailaddress_set.all %}
+                <div class="email-address">
+                    <p>{{ emailaddress.email }}</p>
+                    {% if emailaddress.verified %}
+                        <p class="muted">Verified</p>
+                    {% else %}
+                        <p class="muted">Not verified</p>
+                        <form method="post" action="{% url 'account_email' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="email" value="{{ emailaddress.email }}">
+                            <button type="submit" name="action_send" class="btn primary block">Resend verification email</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="muted">No email addresses are associated with this account.</p>
+        {% endif %}
+        <p class="switch"><a class="link" href="{% url 'login' %}">Return to sign in</a></p>
+    </section>
+</main>
+{% endblock %}
