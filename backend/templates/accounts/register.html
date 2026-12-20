@@ -50,6 +50,9 @@
                 {% else %}
                     {{ field }}
                 {% endif %}
+                {% if field.name == "password" %}
+                    <p class="muted">At least 8 characters, including uppercase and lowercase letters, a number and a special character.</p>
+                {% endif %}
                 {% for error in field.errors %}
                     <p class="form-msg" role="alert">{{ error }}</p>
                 {% endfor %}

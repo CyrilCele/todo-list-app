@@ -14,7 +14,7 @@ from django.urls import reverse
 pytestmark = pytest.mark.django_db
 
 User = get_user_model()
-PASSWORD = "correct-horse-battery"
+PASSWORD = "Correct-Horse-42!"
 
 
 def extract_email_path(message):
@@ -104,18 +104,18 @@ class TestPasswordReset:
         response = client.post(
             password_form_path,
             {
-                "password1": "a-new-secure-password",
-                "password2": "a-new-secure-password",
+                "password1": "New-Password-42!",
+                "password2": "New-Password-42!",
             },
         )
 
         assert response.status_code == 302
-        assert User.objects.get(pk=user.pk).check_password("a-new-secure-password")
+        assert User.objects.get(pk=user.pk).check_password("New-Password-42!")
         assert not User.objects.get(pk=user.pk).check_password(PASSWORD)
 
         login_response = client.post(
             reverse("login"),
-            {"email": user.email, "password": "a-new-secure-password"},
+            {"email": user.email, "password": "New-Password-42!"},
         )
         assert login_response.status_code == 302
 

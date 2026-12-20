@@ -195,6 +195,31 @@ class TestDashboard:
         assert response.status_code == 200
         assert len(response.context["up_next"]) == 5
 
+    def test_dashboard_shows_open_and_recently_completed_tasks_with_toggles(
+        self, client, user
+    ):
+        client.force_login(user)
+        todo_list = ToDoList.objects.create(user=user, name="Work")
+        Task.objects.create(todo_list=todo_list, text="Open task")
+        Task.objects.create(
+            todo_list=todo_list,
+            text="Completed task",
+            is_completed=True,
+        )
+
+        response = client.get(reverse("dashboard"))
+
+        assert response.status_code == 200
+        assert [task.text for task in response.context["up_next"]] == ["Open task"]
+        assert [task.text for task in response.context["recently_completed"]] == [
+            "Completed task"
+        ]
+        assert b"data-dashboard-toggle" in response.content
+        assert b"Mark Open task complete" in response.content
+        assert b"Reopen Completed task" in response.content
+        assert b"Recently completed" in response.content
+        assert b"/static/js/dashboard.js" in response.content
+
 
 class TestDashboardTaskOrdering:
     def test_up_next_prioritises_priority_tasks_over_newer_tasks(self, client, user):
@@ -341,8 +366,8 @@ class TestRegistration:
                 "first_name": "Jamie",
                 "last_name": "Smith",
                 "email": "Jamie@Example.com",
-                "password": "correct-horse-battery",
-                "confirm_password": "correct-horse-battery",
+                "password": "Correct-Horse-42!",
+                "confirm_password": "Correct-Horse-42!",
             },
         )
 
@@ -352,7 +377,7 @@ class TestRegistration:
         created_user = User.objects.get(email="jamie@example.com")
         assert created_user.first_name == "Jamie"
         assert created_user.last_name == "Smith"
-        assert created_user.check_password("correct-horse-battery")
+        assert created_user.check_password("Correct-Horse-42!")
         assert not EmailAddress.objects.get(user=created_user).verified
         assert "_auth_user_id" not in client.session
 
@@ -363,8 +388,8 @@ class TestRegistration:
                 "first_name": "Another",
                 "last_name": "Person",
                 "email": "OWNER@EXAMPLE.COM",
-                "password": "correct-horse-battery",
-                "confirm_password": "correct-horse-battery",
+                "password": "Correct-Horse-42!",
+                "confirm_password": "Correct-Horse-42!",
             },
         )
 
@@ -381,7 +406,7 @@ class TestRegistration:
                 "first_name": "Jamie",
                 "last_name": "Smith",
                 "email": "jamie@example.com",
-                "password": "correct-horse-battery",
+                "password": "Correct-Horse-42!",
                 "confirm_password": "different-password",
             },
         )

@@ -1,225 +1,257 @@
 # Deployment Guide
 
-## 1. Hosting
+## 1. Overview
 
-The application is deployed on **PythonAnywhere**.
+The To-Do List Application is deployed to PythonAnywhere.
 
-The production environment uses:
+The production environment runs Django using WSGI, SQLite, a Python virtual environment, and environment-based configuration.
 
-- Django 5.2 LTS
-- Django REST Framework
-- SQLite
-- Django WSGI
-- HTTPS
+Production settings are defined in:
 
-Docker is not required for production deployment.
+```text
+backend/config/settings/production.py
+```
 
-## 2. Production Requirements
+The production deployment must use HTTPS and must not use development credentials or settings.
 
-Before deploying, confirm that:
+## 2. Deployment requirements
 
-- The required application features have been implemented.
-- The custom user model is complete.
-- Database migrations have been created and reviewed.
-- Tests pass.
+Before deployment, ensure that:
+
+- The intended changes have been merged into `main`.
+- The backend test suite passes.
 - Ruff checks pass.
-- Production settings are configured.
-- Production secrets are available as environment variables.
-- HTTPS is enabled.
+- Django configuration checks pass.
+- Migration consistency checks pass.
+- Production environment variables are configured.
+- The PythonAnywhere virtual environment has the project dependencies installed.
 
-Do not deploy unfinished database migrations or unreviewed changes.
+## 3. Production configuration
 
-## 3. PythonAnywhere Configuration
+Set the following environment variables in the production `.env` file.
 
-### 3.1 Create an Account
+| Variable | Purpose |
+|---|---|
+| `DJANGO_SETTINGS_MODULE` | Must select `config.settings.production` |
+| `DJANGO_SECRET_KEY` | Production Django secret key |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated allowed hostnames |
+| `CSRF_TRUSTED_ORIGINS` | Comma-separated trusted HTTPS origins |
+| `DJANGO_DATABASE_PATH` | Production SQLite database path |
+| `EMAIL_HOST` | SMTP server hostname |
+| `EMAIL_PORT` | SMTP server port |
+| `EMAIL_HOST_USER` | SMTP username |
+| `EMAIL_HOST_PASSWORD` | SMTP password or application password |
+| `EMAIL_USE_TLS` | Whether SMTP TLS is enabled |
+| `EMAIL_USE_SSL` | Whether SMTP SSL is enabled |
+| `DEFAULT_FROM_EMAIL` | Sender address used by the application |
+| `GOOGLE_CLIENT_ID` | Optional Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | Optional Google OAuth client secret |
 
-Create a PythonAnywhere account:
+The production settings require the secret key, allowed hosts, trusted CSRF origins, and SMTP configuration.
 
-https://www.pythonanywhere.com/
+Configure both Google OAuth credentials if Google sign-in is required.
 
-### 3.2 Connect the Repository
+Do not commit the production `.env` file or expose its contents.
 
-Clone the public GitHub repository into your PythonAnywhere account:
+## 4. PythonAnywhere application configuration
 
-```bash
-git clone https://github.com/CyrilCele/todo-list-app.git
-```
+Configure the PythonAnywhere web application to use:
 
-Navigate into the repository:
+- The repository's Python virtual environment.
+- The Django WSGI configuration.
+- `config.settings.production`.
+- The project's production environment variables.
+- The collected static files directory.
 
-```bash
-cd todo-list-app
-```
-
-### 3.3 Create a Virtual Environment
-
-Create a virtual environment using the project's Python version:
-
-```bash
-uv venv
-```
-
-Install locked dependencies:
-
-```bash
-uv sync --locked
-```
-
-Ensure the virtual environment uses a Python version compatible with the project.
-
-### 3.4 Configure the Web Application
-
-In the PythonAnywhere Web tab:
-
-1. Create a new web application.
-2. Select the manual configuration option.
-3. Select a supported Python version compatible with the project.
-4. Configure the WSGI file to point to the project's Django application.
-5. Set the virtual environment path to the project's virtual environment.
-
-The Django WSGI file is located at:
+The repository's WSGI entry point is:
 
 ```text
 backend/config/wsgi.py
 ```
 
-The PythonAnywhere WSGI configuration must add the `backend` directory to Python's import path and use the production settings module.
+The production static files directory is:
 
-## 4. Production Environment Variables
-
-Configure the following environment variables in the production environment:
-
-```env
-DJANGO_SETTINGS_MODULE=config.settings.production
-DJANGO_SECRET_KEY=replace-with-a-secure-production-secret
-DJANGO_ALLOWED_HOSTS=your-domain.pythonanywhere.com
-DJANGO_CSRF_TRUSTED_ORIGINS=https://your-domain.pythonanywhere.com
-DJANGO_DATABASE_PATH=/home/yourusername/path/to/persistent/db.sqlite3
+```text
+backend/staticfiles/
 ```
 
-Replace placeholder values with the actual production values.
+The static URL is:
 
-**Security requirements:**
+```text
+/static/
+```
 
-- Never commit production secrets to GitHub.
-- Never use the development secret key in production.
-- Keep `DEBUG` disabled in production.
-- Configure `ALLOWED_HOSTS` correctly.
-- Configure trusted HTTPS origins correctly.
+Configure the PythonAnywhere static files mapping to point `/static/` to the absolute path of `backend/staticfiles/`.
 
-The database path must point to a writable, persistent location. Confirm that the production settings support the `DJANGO_DATABASE_PATH` variable before relying on it.
+## 5. Update the deployed application
 
-## 5. Database Persistence and Migrations
+After the changes have been merged into `main`, open a PythonAnywhere Bash console.
 
-The production database uses SQLite.
-
-The database file must:
-
-- Be stored on persistent storage.
-- Be writable by the Django application.
-- Be excluded from Git.
-- Be backed up regularly.
-- Never be stored in a temporary deployment directory.
-
-Before applying migrations:
-
-1. Confirm that the deployment contains the reviewed migration files.
-2. Back up the existing production database.
-3. Apply migrations.
-4. Verify that the application works correctly.
-
-Run migrations with:
+Navigate to the deployed repository:
 
 ```bash
-uv run python backend/manage.py migrate
+cd ~/todo-list-app
 ```
 
-Do not run `makemigrations` directly in production. Generate migrations during development, review them, and commit them to the repository.
-
-## 6. Static Files
-
-Collect static files before deployment or whenever static assets change:
+Pull the latest changes:
 
 ```bash
-uv run python backend/manage.py collectstatic --noinput
+git pull --ff-only origin main
 ```
 
-Configure PythonAnywhere's static file mappings to serve the collected files from the configured `STATIC_ROOT`.
+Activate the virtual environment:
 
-The production static files directory must match the path configured in Django settings.
+```bash
+source .venv/bin/activate
+```
 
-## 7. Deployment Procedure
-
-Use this procedure for each production release:
-
-1. Complete development on a feature branch.
-2. Run tests and code-quality checks.
-3. Push the branch and open a pull request.
-4. Obtain the required independent review and approval.
-5. Merge the approved pull request into `main`.
-6. Pull the latest approved `main` branch on PythonAnywhere.
-7. Synchronize dependencies using the committed lockfile.
-8. Confirm production environment variables.
-9. Back up the production database.
-10. Apply database migrations.
-11. Collect static files.
-12. Reload the PythonAnywhere web application.
-13. Verify the deployed application over HTTPS.
-
-Install dependencies using:
+Install or synchronise dependencies:
 
 ```bash
 uv sync --locked
 ```
 
-Apply migrations:
+Change into the backend directory:
 
 ```bash
-uv run python backend/manage.py migrate
+cd backend
+```
+
+Apply database migrations:
+
+```bash
+python manage.py migrate
 ```
 
 Collect static files:
 
 ```bash
-uv run python backend/manage.py collectstatic --noinput
+python manage.py collectstatic --noinput
 ```
 
-Reload the web application from the PythonAnywhere Web tab.
+## 6. Reload the web application
 
-## 8. Production Verification
+In the PythonAnywhere dashboard:
 
-After deployment, verify:
+1. Open the Web tab.
+2. Select the deployed application.
+3. Confirm the WSGI and virtual environment configuration.
+4. Confirm the static files mapping.
+5. Click Reload.
 
-- The application loads over HTTPS.
+Wait for the reload to finish before testing the application.
+
+## 7. Post-deployment verification
+
+Open the public HTTPS application URL and verify the following.
+
+### Application availability
+
+- The home page loads.
+- Static CSS and JavaScript assets load correctly.
+- No unexpected server error is displayed.
+
+### Authentication
+
 - Registration works.
+- Email verification works when SMTP is configured.
 - Login and logout work.
-- Authenticated sessions persist.
-- Users can create, edit, and delete lists.
-- Users can create, edit, delete, and complete tasks.
-- Open-task counts are correct.
-- Users cannot access another user's data.
-- Static files load correctly.
-- Database changes persist after reloads.
+- Password reset works.
+- Google sign-in works if OAuth is configured.
 
-Use the designated judge/test account and sample data to verify the required functionality.
+### Application functionality
 
-## 9. Security and Maintenance
+- Users can create and manage their own lists.
+- Users can create and update tasks.
+- Task completion and reopening work.
+- Dashboard content displays correctly.
+- Preferences and account settings save correctly.
+- Users cannot access another user's private lists or tasks.
 
-- Keep `DEBUG=False` in production.
-- Use a strong, private production secret key.
-- Restrict allowed hosts.
-- Enforce HTTPS.
-- Keep CSRF protection enabled.
-- Never expose the SQLite database publicly.
-- Back up the database regularly.
-- Keep dependencies updated.
-- Review application logs after deployment.
-- Test database backups periodically.
+### Administration
 
-## 10. Deployment Responsibility
+If an administrator account has been configured, verify that the Django administration interface is accessible to authorised staff.
 
-Production deployments must follow the repository's pull request and review policy.
+### Security
 
-No developer should deploy unreviewed changes directly from an individual feature branch.
+- The application is served over HTTPS.
+- Production settings are active.
+- The production secret key and credentials are not exposed.
+- Secure cookie and CSRF settings are enabled.
+- The allowed-host configuration contains only the intended hostnames.
 
-The `main` branch is the source of truth for production releases.
+## 8. Database and backup considerations
+
+The production database uses SQLite.
+
+Back up the database before deploying changes that include migrations or potentially destructive data operations.
+
+Keep backups outside the publicly served static files directory and restrict access to them.
+
+A deployment should not overwrite the production database with a local development database.
+
+## 9. Troubleshooting
+
+### Application returns a server error
+
+Check the PythonAnywhere error log and application log.
+
+Verify:
+
+- The active virtual environment.
+- The configured Django settings module.
+- Required production environment variables.
+- Database availability and permissions.
+- Migration status.
+
+### Static files are missing
+
+Run:
+
+```bash
+python manage.py collectstatic --noinput
+```
+
+Then verify the `/static/` mapping in the PythonAnywhere Web tab and reload the application.
+
+### Database errors occur
+
+Check the configured `DJANGO_DATABASE_PATH`, file permissions, and migration status.
+
+Run:
+
+```bash
+python manage.py showmigrations
+```
+
+Apply outstanding migrations when appropriate:
+
+```bash
+python manage.py migrate
+```
+
+### Email delivery fails
+
+Verify the SMTP hostname, port, username, password, sender address, and TLS/SSL configuration.
+
+Do not expose SMTP credentials when troubleshooting.
+
+### Changes are not visible
+
+Confirm that the latest commit has been pulled and that the PythonAnywhere web application has been reloaded.
+
+## 10. Deployment checklist
+
+- [ ] Changes merged into `main`.
+- [ ] CI checks passed.
+- [ ] Production environment variables verified.
+- [ ] Database backup completed.
+- [ ] Latest code pulled.
+- [ ] Dependencies synchronised.
+- [ ] Migrations applied.
+- [ ] Static files collected.
+- [ ] PythonAnywhere web application reloaded.
+- [ ] HTTPS application URL verified.
+- [ ] Authentication and core task functionality tested.
+- [ ] Application and error logs checked.
+

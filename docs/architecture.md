@@ -1,268 +1,288 @@
-# Architecture v1.1 — To-Do List Application
+# Application Architecture
 
-**Status:** Approved, amended to v1.1
-**Version:** 1.0
-**Hosting:** PythonAnywhere
-**Repository:** Public GitHub repository
-**Backend:** Django 5.2 LTS + Django REST Framework
-**Frontend:** Vanilla HTML, CSS, and JavaScript
-**Database:** SQLite
+## 1. Overview
 
-## 1. Architectural approach
+The To-Do List Application is implemented as a modular Django monolith.
 
-The application will use a modular Django monolith.
+Django handles server-rendered pages, authentication, static assets, database access, and REST API endpoints within one deployable application.
 
-Django will serve the HTML pages, static assets, and REST API from the same origin. The frontend will use Vanilla JavaScript to communicate with the REST API.
+The frontend uses Django templates, HTML, CSS, and Vanilla JavaScript. JavaScript communicates with the Django REST Framework API where interactive operations are required.
 
-We will not introduce a separate frontend framework, separate frontend hosting, microservices, or a second authentication system.
+The application uses SQLite as its database.
 
-This keeps the application straightforward to develop, test, secure, and deploy.
+This document describes the architecture implemented in the repository, rather than proposed or unimplemented components.
 
-## 2. Technology decisions
+## 2. Technology stack
 
-| Area                  | Decision                          |
-| --------------------- | --------------------------------- |
-| Language              | Python 3.13                       |
-| Dependency management | uv                                |
-| Backend framework     | Django 5.2 LTS                    |
-| API                   | Django REST Framework             |
-| Database              | SQLite                            |
-| Frontend              | HTML5, CSS3, Vanilla JavaScript   |
-| Authentication        | Django session authentication     |
-| Local environment     | Git Bash and uv                   |
-| Production hosting    | PythonAnywhere                    |
-| Production database   | SQLite                            |
-| Containerization      | Not required for production       |
-| Version control       | Git and public GitHub repository |
-| CI                    | GitHub Actions                    |
-| Code quality          | Ruff                              |
-| Testing               | pytest, pytest-django, coverage   |
+| Layer | Implementation |
+|---|---|
+| Programming language | Python 3.13 |
+| Web framework | Django 5.2 |
+| REST API | Django REST Framework |
+| Authentication | Django authentication and django-allauth |
+| Social authentication | Google provider through django-allauth |
+| Frontend | Django templates, HTML, CSS, Vanilla JavaScript |
+| Database | SQLite |
+| Dependency management | uv |
+| Testing | pytest and pytest-django |
+| Coverage | coverage.py |
+| Code quality | Ruff |
+| CI | GitHub Actions |
+| Hosting | PythonAnywhere |
 
-Dependencies are managed through `pyproject.toml` and the committed `uv.lock`. Do not manage the same environment independently with pip.
+## 3. Architectural structure
 
-## 3. Repository structure
+The application is divided into four Django applications.
 
-```text
-todo-list-app/
-├── backend/
-│   ├── config/
-│   │   ├── settings/
-│   │   │   ├── __init__.py
-│   │   │   ├── base.py
-│   │   │   ├── development.py
-│   │   │   └── production.py
-│   │   ├── __init__.py
-│   │   ├── urls.py
-│   │   ├── asgi.py
-│   │   └── wsgi.py
-│   ├── apps/
-│   │   ├── __init__.py
-│   │   ├── accounts/
-│   │   ├── todo_lists/
-│   │   └── tasks/
-│   ├── templates/
-│   │   ├── base.html
-│   │   ├── auth/
-│   │   │   ├── login.html
-│   │   │   └── register.html
-│   │   └── todo/
-│   │       └── dashboard.html
-│   ├── static/
-│   │   ├── css/
-│   │   ├── js/
-│   │   │   ├── api/
-│   │   │   ├── auth/
-│   │   │   ├── lists/
-│   │   │   └── tasks/
-│   │   └── images/
-│   ├── tests/
-│   │   ├── __init__.py
-│   │   ├── test_authentication.py
-│   │   ├── test_lists.py
-│   │   └── test_tasks.py
-│   └── manage.py
-├── docs/
-│   ├── architecture.md
-│   ├── development.md
-│   └── deployment.md
-├── scripts/
-│   └── wait_for_db.py
-├── .github/
-│   ├── workflows/
-│   │   ├── ci.yml
-│   │   └── deploy.yml
-│   ├── ISSUE_TEMPLATE/
-│   └── pull_request_template.md
-├── .vscode/
-│   └── extensions.json
-├── .env.example
-├── .gitignore
-├── .dockerignore
-├── .editorconfig
-├── .python-version
-├── Dockerfile
-├── docker-compose.yml
-├── pyproject.toml
-├── uv.lock
-├── README.md
-└── LICENSE
+### 3.1 Accounts
+
+Location: `backend/apps/accounts/`
+
+Responsibilities:
+
+- Custom user model.
+- Email-based account identity.
+- User registration and authentication API.
+- Login, logout, and current-user endpoints.
+- Password validation.
+- Account-related validation and services.
+- Push subscription data model and related API endpoints.
+
+The custom `User` model extends Django's `AbstractUser`, removes the username field, and uses a unique email address as its login identifier.
+
+It also stores user preferences, including theme and accent colour.
+
+The application integrates with django-allauth for account email flows and Google social authentication.
+
+### 3.2 To-do lists
+
+Location: `backend/apps/todo_lists/`
+
+Responsibilities:
+
+- Create personal lists.
+- Retrieve lists belonging to the authenticated user.
+- Rename and delete lists.
+- Maintain list ordering.
+- Provide list-related API endpoints.
+- Include task endpoints under the relevant list.
+
+The `ToDoList` model belongs to a user through a foreign key.
+
+List ordering is controlled through the `position` field, with creation time and ID used as additional ordering fields.
+
+### 3.3 Tasks
+
+Location: `backend/apps/tasks/`
+
+Responsibilities:
+
+- Create tasks within lists.
+- Retrieve tasks.
+- Update task descriptions and completion status.
+- Delete tasks.
+- Store task priority.
+- Manage task reminders.
+- Track reminder delivery status and attempts.
+- Provide task and reminder API endpoints.
+- Provide reminder-related management commands and services.
+
+The `Task` model belongs to a to-do list.
+
+A `Reminder` is associated with a task through a one-to-one relationship. Reminder records store their scheduled time, delivery channel selections, delivery statuses, retry information, and timestamps.
+
+### 3.4 Pages
+
+Location: `backend/apps/pages/`
+
+Responsibilities:
+
+- Render the home page.
+- Render registration and login pages.
+- Render the dashboard.
+- Render task and list pages.
+- Render preferences and account settings pages.
+- Handle page-level forms and preferences.
+- Serve the service worker.
+
+This application provides the server-rendered interface used by the browser.
+
+## 4. Data model
+
+The primary application models are:
+
+| Model | Application | Purpose |
+|---|---|---|
+| `User` | accounts | Stores account identity and user preferences |
+| `PushSubscription` | accounts | Stores a user's browser push subscription |
+| `ToDoList` | todo_lists | Stores a personal task list |
+| `Task` | tasks | Stores an individual task |
+| `Reminder` | tasks | Stores scheduled reminder and delivery information |
+
+### 4.1 Relationships
+
+- A user can own multiple to-do lists.
+- A to-do list can contain multiple tasks.
+- A task can have one reminder.
+- A user can have multiple push subscriptions.
+
+Deleting a user cascades to their lists and subscriptions. Deleting a list cascades to its tasks. Deleting a task cascades to its reminder.
+
+## 5. Request and application flow
+
+### 5.1 Server-rendered pages
+
+1. A browser requests a page.
+2. Django's URL configuration routes the request to the relevant view.
+3. The view checks authentication and retrieves the required data.
+4. Django renders the relevant template.
+5. The browser receives the HTML and static assets.
+
+### 5.2 API requests
+
+1. Browser JavaScript sends an HTTP request to the API.
+2. Django routes the request to the relevant application.
+3. DRF authentication and permission checks are applied.
+4. The view retrieves or updates data using Django models and querysets.
+5. Serializers validate and represent API data.
+6. The API returns a response to the browser.
+
+### 5.3 Data ownership
+
+List and task access is restricted by backend ownership checks.
+
+The API must not rely on client-side filtering or hidden interface elements to protect user data.
+
+## 6. URL structure
+
+The root URL configuration is in `backend/config/urls.py`.
+
+| URL prefix | Responsibility |
+|---|---|
+| `/` | Server-rendered application pages |
+| `/accounts/` | django-allauth account routes |
+| `/admin/` | Django administration |
+| `/api-auth/` | DRF browsable API authentication |
+| `/api/v1/auth/` | Authentication API |
+| `/api/v1/tasks/search/` | Task search |
+| `/api/v1/lists/` | List API and nested task API |
+
+The pages application provides routes including:
+
+- `/`
+- `/login/`
+- `/register/`
+- `/dashboard/`
+- `/tasks/`
+- `/completed/`
+- `/lists/`
+- `/preferences/`
+- `/settings/`
+- `/service-worker.js`
+
+The authentication API includes registration, login, logout, current-user, and push-subscription endpoints.
+
+The list API provides list creation, retrieval, ordering, and detail operations. Task operations are nested under individual lists.
+
+## 7. Settings architecture
+
+Settings are separated by environment:
+
+| File | Purpose |
+|---|---|
+| `backend/config/settings/base.py` | Shared Django configuration |
+| `backend/config/settings/development.py` | Local development configuration |
+| `backend/config/settings/production.py` | Production configuration |
+
+The environment variable `DJANGO_SETTINGS_MODULE` selects the settings module.
+
+The development environment is configured through `.env.example` and `.env`.
+
+Production configuration requires explicit environment values for the secret key, allowed hosts, trusted CSRF origins, and email delivery.
+
+## 8. Static assets and templates
+
+Templates are stored in `backend/templates/`.
+
+The templates are grouped into:
+
+- `account/`: django-allauth account and email templates.
+- `accounts/`: application login and registration templates.
+- `app/`: authenticated application pages.
+- `includes/`: reusable template fragments.
+- `pages/`: public pages.
+
+Static assets are stored in `backend/static/`.
+
+JavaScript modules include API communication, application shell behaviour, dashboard interactions, list management, password visibility, preferences, reminders, search, and task management.
+
+Production static files are collected into `backend/staticfiles/`.
+
+## 9. Database and migrations
+
+The application uses Django's ORM and SQLite.
+
+Database configuration is controlled through `DJANGO_DATABASE_PATH`.
+
+Migrations are maintained within the relevant Django applications.
+
+Apply migrations with:
+
+```bash
+uv run python backend/manage.py migrate
 ```
 
-Each Django app will contain its own models, migrations, serializers, views, URLs, permissions, admin configuration, and app-level tests as appropriate.
+Check migration consistency with:
 
-## 4. Application boundaries
+```bash
+uv run python backend/manage.py makemigrations --check --dry-run
+```
 
-### Accounts
+## 10. Security architecture
 
-Responsible for:
+The application uses:
 
-- User registration.
-- Login and logout.
+- Django authentication.
 - Session-based authentication.
-- The custom user model.
-- Account-related validation.
+- DRF authentication and permissions.
+- CSRF middleware.
+- Server-side user ownership checks.
+- Django password validators and custom password complexity validation.
+- Secure session and CSRF cookie settings.
+- Production HTTPS redirection and secure cookie settings.
 
-A custom user model based on Django's `AbstractUser` will be created before the first database migration. Email addresses will be unique.
+Production configuration validates required environment values and does not permit wildcard allowed hosts.
 
-### To-do lists
+## 11. Testing and quality assurance
 
-Responsible for:
+Backend tests are stored in `backend/tests/`.
 
-- Creating lists.
-- Listing the authenticated user's lists.
-- Renaming lists.
-- Deleting lists.
-- Returning each list's open-task count.
+The project uses pytest, pytest-django, coverage.py, and Ruff.
 
-Every list belongs to exactly one user.
+The CI workflow runs:
 
-### Tasks
+- Ruff lint checks.
+- Ruff formatting checks.
+- Backend tests with coverage.
+- Minimum 85% coverage enforcement.
+- Django configuration checks.
+- Migration consistency checks.
 
-Responsible for:
+The final measured coverage and test count are recorded in the root README after the final full-suite run.
 
-- Creating tasks within a list.
-- Listing tasks in a list.
-- Updating task details.
-- Deleting tasks.
-- Marking tasks complete or incomplete.
+## 12. Deployment architecture
 
-Every task belongs to exactly one list. Its ownership is determined through that list.
+The application is deployed to PythonAnywhere.
 
-## 5. API conventions
+The production deployment uses:
 
-All API endpoints use the `/api/v1/` prefix.
+- Django's WSGI application.
+- Production settings.
+- SQLite.
+- Python virtual environment.
+- Environment-based configuration.
+- Collected static files.
+- SMTP email delivery.
 
-Initial endpoint groups:
+See [deployment.md](deployment.md) for the operational deployment procedure.
 
-- `/api/v1/auth/` — registration, login, logout, and authentication status.
-- `/api/v1/lists/` — list CRUD operations.
-- `/api/v1/lists/{list_id}/tasks/` — task operations within a list.
-
-The API will use JSON requests and responses. Authentication will use Django sessions, with CSRF protection for state-changing requests.
-
-## 6. Security and data isolation
-
-The server is the authority for ownership and access control.
-
-- Users may only retrieve and modify their own lists.
-- Users may only retrieve and modify tasks belonging to their own lists.
-- Object ownership must be enforced in server-side querysets and permission checks.
-- Client-supplied user IDs must never determine ownership.
-- Unauthenticated requests to private application data must be rejected.
-- CSRF protection must remain enabled for session-authenticated state-changing requests.
-- Production secrets must be supplied through environment variables.
-- Production must use `DEBUG=False` and HTTPS.
-- Passwords must be handled using Django's built-in password hashing and validation.
-
-Tests must verify that one user cannot access another user's lists or tasks.
-
-## 7. Frontend conventions
-
-Django templates provide the page structure. Vanilla JavaScript handles interactive behavior and API requests.
-
-JavaScript will be organized by responsibility:
-
-- `api/` — shared API request and CSRF handling.
-- `auth/` — login and registration behavior.
-- `lists/` — list interactions.
-- `tasks/` — task interactions.
-
-The interface must be responsive and usable on desktop, tablet, and mobile screens.
-
-## 8. Environments and configuration
-
-Settings are separated into:
-
-- `base.py` — shared configuration.
-- `development.py` — local development settings.
-- `production.py` — secure production settings.
-
-Environment-specific values must not be hardcoded into source files. `.env.example` documents required variables; `.env` is local-only and must never be committed.
-
-SQLite is used for both local development and production. The database file must be stored on persistent storage and included in a regular backup process.
-
-## 9. Testing and quality
-
-Tests will cover:
-
-- Registration, login, logout, and session persistence.
-- List creation, retrieval, updates, and deletion.
-- Task creation, retrieval, updates, deletion, and completion.
-- Open-task counts.
-- Authentication requirements.
-- Cross-user data isolation.
-- Invalid input and relevant error responses.
-
-Ruff is used for linting and formatting. pytest and pytest-django are used for automated tests.
-
-## 10. CI/CD
-
-### Continuous integration
-
-GitHub Actions will run on pushes and pull requests.
-
-The CI pipeline will:
-
-1. Check out the repository.
-2. Set up the pinned Python version and uv.
-3. Install dependencies from the lockfile.
-4. Run Ruff checks.
-5. Run Django checks and automated tests against SQLite.
-6. Run Django checks and automated tests.
-7. Verify the production configuration passes validation.
-
-### Continuous deployment
-
-Production deployment will be configured for PythonAnywhere using Django's WSGI interface.
-
-The intended flow is:
-
-1. Changes are merged into `main`.
-2. CI must pass.
-3. The production application is built and deployed.
-4. Database migrations are applied as part of the controlled release process.
-5. A health check verifies the deployment.
-
-The PythonAnywhere deployment procedure and production configuration will be documented in `docs/deployment.md`.
-
-## 11. Git workflow
-
-- `main` is the stable branch.
-- Work is done on short-lived feature branches.
-- Changes are merged through pull requests.
-- CI must pass before merging.
-- Use Conventional Commit-style messages, for example:
-  - `feat: add user registration`
-  - `fix: prevent cross-user task access`
-  - `test: cover list ownership`
-  - `docs: update deployment guide`
-
-## 12. Architecture change policy
-
-This document is the approved baseline for version 1.0.
-
-Normal feature work may add files and implementation details within the agreed modules.
-
-Changes to the technology stack, application boundaries, authentication approach, deployment architecture, or repository layout require an explicit architecture decision and an update to this document.
-
-**Architecture v1.0**
