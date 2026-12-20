@@ -1,8 +1,17 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def clear_throttle_cache():
+    cache.clear()
+    yield
+    cache.clear()
+
 
 User = get_user_model()
 
@@ -103,6 +112,27 @@ class TestRegistration:
         assert response.json() == {"error": message}
         assert User.objects.count() == 0
 
+    @pytest.mark.parametrize(
+        "password",
+        [
+            "password",
+            "12345678",
+            "zee@example.com",
+        ],
+    )
+    def test_configured_password_validators_reject_weak_passwords(
+        self, api_client, password
+    ):
+        response = api_client.post(
+            REGISTER_URL,
+            {"email": EMAIL, "password": password},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert set(response.json()) == {"error"}
+        assert User.objects.count() == 0
+
     def test_malformed_json_returns_json_error(self, api_client):
         response = api_client.post(
             REGISTER_URL, data="{bad", content_type="application/json"
@@ -157,6 +187,40 @@ class TestLogin:
 
         assert response.status_code == 400
         assert response.json() == {"error": REQUIRED}
+
+    def test_login_is_rate_limited(self, api_client, user):
+        payload = {"email": EMAIL, "password": "wrong-password"}
+
+        for _ in range(10):
+            response = api_client.post(LOGIN_URL, payload, format="json")
+            assert response.status_code == 401
+
+        limited = api_client.post(LOGIN_URL, payload, format="json")
+
+        assert limited.status_code == 429
+        assert set(limited.json()) == {"error"}
+
+    def test_registration_is_rate_limited(self, api_client):
+        for number in range(5):
+            response = api_client.post(
+                REGISTER_URL,
+                {
+                    "email": f"registration-{number}@example.com",
+                    "password": PASSWORD,
+                },
+                format="json",
+            )
+            assert response.status_code == 201
+
+        limited = api_client.post(
+            REGISTER_URL,
+            {"email": "sixth@example.com", "password": PASSWORD},
+            format="json",
+        )
+
+        assert limited.status_code == 429
+        assert set(limited.json()) == {"error"}
+        assert User.objects.count() == 5
 
     def test_inactive_user_cannot_log_in(self, api_client, user):
         user.is_active = False

@@ -12,6 +12,7 @@
     const deleteFeedback = document.getElementById("task-delete-feedback");
     const confirmDeleteButton = document.getElementById("confirm-delete-task");
     let deletingRow = null;
+    let deleteDialogTrigger = null;
     const filteredEmpty = taskList && (filters.length || searchInput)
         ? document.createElement("div")
         : null;
@@ -22,10 +23,13 @@
         filteredEmpty.hidden = true;
         filteredEmpty.setAttribute("role", "status");
         filteredEmpty.setAttribute("aria-live", "polite");
-        filteredEmpty.innerHTML = `
-            <h3>No matching tasks</h3>
-            <p>Try a different filter or search term.</p>
-        `;
+        const heading = document.createElement("h3");
+        heading.textContent = "No matching tasks";
+
+        const description = document.createElement("p");
+        description.textContent = "Try a different filter or search term.";
+
+        filteredEmpty.append(heading, description);
         taskList.insertAdjacentElement("afterend", filteredEmpty);
     }
 
@@ -117,6 +121,8 @@
     );
 
     deleteDialog?.addEventListener("close", () => {
+        deleteDialogTrigger?.focus();
+        deleteDialogTrigger = null;
         deletingRow = null;
         deleteFeedback.textContent = "";
     });
@@ -185,6 +191,7 @@
 
             if (action === "delete") {
                 deletingRow = row;
+                deleteDialogTrigger = button;
                 deleteMessage.textContent =
                     `Delete "${row.querySelector(".task-text")?.textContent.trim()}"? This cannot be undone.`;
                 deleteFeedback.textContent = "";

@@ -12,10 +12,15 @@
 
     const mobileQuery = window.matchMedia("(max-width: 900px)");
 
-    function setMenuOpen(isOpen) {
+    function setMenuOpen(isOpen, restoreFocus = false) {
+        const wasOpen = document.body.classList.contains("nav-open");
         const shouldOpen = isOpen && mobileQuery.matches;
 
         document.body.classList.toggle("nav-open", shouldOpen);
+
+        if (wasOpen && !shouldOpen && restoreFocus) {
+            menuButton.focus();
+        }
         menuButton.setAttribute("aria-expanded", String(shouldOpen));
         menuButton.setAttribute(
             "aria-label",
@@ -31,12 +36,12 @@
     });
 
     scrim.addEventListener("click", () => {
-        setMenuOpen(false);
+        setMenuOpen(false, true);
     });
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
-            setMenuOpen(false);
+            setMenuOpen(false, true);
         }
     });
 
