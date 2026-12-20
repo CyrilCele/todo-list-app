@@ -1,10 +1,10 @@
 """Forms for server-rendered authentication pages."""
 
+from allauth.account.models import EmailAddress
 from django import forms
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from allauth.account.models import EmailAddress
 
 from apps.accounts.validators import validate_non_disposable_email
 

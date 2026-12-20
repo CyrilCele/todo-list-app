@@ -2,21 +2,20 @@
 
 import hashlib
 
+from allauth.account.models import EmailAddress
 from django.conf import settings
-from django.core.cache import cache
-from django.http import HttpResponse
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
-
-from allauth.account.models import EmailAddress
 
 from apps.accounts.email import send_signup_verification
 from apps.tasks.models import Task
