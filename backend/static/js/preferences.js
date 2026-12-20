@@ -14,6 +14,7 @@
     let preferences = null;
     let persistedPreferences = null;
     let saveQueue = Promise.resolve();
+    const appliedPaletteProperties = new Set();
 
     function hexToHsl(hex) {
         const [r, g, b] = [1, 3, 5].map(
@@ -126,12 +127,24 @@
     function applyAppearance(value) {
         const root = document.documentElement;
         const dark = value.theme === "dark";
-        root.dataset.theme = value.theme;
 
-        for (const [property, colour] of Object.entries(
-            paletteFor(value.accent_color || DEFAULT_ACCENT, dark),
-        )) {
+        // Remove variables from the previous palette so dark-only
+        // values cannot leak into light mode (or vice versa).
+        for (const property of appliedPaletteProperties) {
+            root.style.removeProperty(property);
+        }
+        appliedPaletteProperties.clear();
+
+        root.dataset.theme = dark ? "dark" : "light";
+
+        const palette = paletteFor(
+            value.accent_color || DEFAULT_ACCENT,
+            dark,
+        );
+
+        for (const [property, colour] of Object.entries(palette)) {
             root.style.setProperty(property, colour);
+            appliedPaletteProperties.add(property);
         }
     }
 
@@ -430,7 +443,10 @@
             document.getElementById("preference-reset")?.addEventListener(
                 "click",
                 () => savePreferences(
-                    { accent_color: DEFAULT_ACCENT },
+                    {
+                        accent_color: DEFAULT_ACCENT,
+                        theme: "light",
+                    },
                     preferencesMessage,
                 ),
             );
