@@ -38,13 +38,17 @@ class LoginForm(forms.Form):
         password = cleaned_data.get("password")
 
         if email and password:
+            normalized_email = email.strip().lower()
+            if not User.objects.filter(email__iexact=normalized_email).exists():
+                raise ValidationError("No account exists with this email address.")
+
             self.user = authenticate(
                 self.request,
-                email=email.strip().lower(),
+                email=normalized_email,
                 password=password,
             )
             if self.user is None:
-                raise ValidationError("Invalid email address or password.")
+                raise ValidationError("Incorrect password. Please try again.")
 
         return cleaned_data
 

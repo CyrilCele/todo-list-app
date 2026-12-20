@@ -4,7 +4,7 @@ import pytest
 from apps.tasks.models import Task
 from apps.todo_lists.models import ToDoList
 from django.contrib.auth import get_user_model
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 
 pytestmark = pytest.mark.django_db
@@ -251,6 +251,20 @@ class TestLogin:
         assert response.url == reverse("dashboard")
         assert client.session["_auth_user_id"] == str(user.pk)
 
+    def test_nonexistent_email_is_rejected(self, client):
+        response = client.post(
+            reverse("login"),
+            {
+                "email": "unknown@example.com",
+                "password": "correct-horse-battery",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "No account exists with this email address." in (
+            response.content.decode()
+        )
+
     def test_invalid_credentials_are_rejected(self, client, user):
         response = client.post(
             reverse("login"),
@@ -262,7 +276,7 @@ class TestLogin:
 
         assert response.status_code == 200
         assert "_auth_user_id" not in client.session
-        assert "Invalid email address or password." in response.content.decode()
+        assert "Incorrect password. Please try again." in response.content.decode()
 
     def test_remember_me_unchecked_uses_browser_session(self, client, user):
         response = client.post(
@@ -356,6 +370,63 @@ class TestRegistration:
 
         assert response.status_code == 302
         assert response.url == reverse("dashboard")
+
+
+class TestGoogleAuthentication:
+    @pytest.mark.parametrize("page_name", ["login", "register"])
+    def test_google_sign_in_button_is_shown_when_configured(self, client, page_name):
+        provider_settings = {
+            "google": {
+                "APP": {
+                    "client_id": "test-client-id",
+                    "secret": "test-client-secret",
+                    "key": "",
+                },
+                "SCOPE": ["profile", "email"],
+            }
+        }
+
+        with override_settings(
+            GOOGLE_CLIENT_ID="test-client-id",
+            GOOGLE_CLIENT_SECRET="test-client-secret",
+            SOCIALACCOUNT_PROVIDERS=provider_settings,
+        ):
+            response = client.get(reverse(page_name))
+
+        assert response.status_code == 200
+        assert b"Continue with Google" in response.content
+        assert b"/accounts/google/login/" in response.content
+
+    @pytest.mark.parametrize("page_name", ["login", "register"])
+    def test_google_sign_in_button_is_hidden_without_credentials(
+        self, client, page_name
+    ):
+        with override_settings(
+            GOOGLE_CLIENT_ID="",
+            GOOGLE_CLIENT_SECRET="",
+        ):
+            response = client.get(reverse(page_name))
+
+        assert response.status_code == 200
+        assert b"Continue with Google" not in response.content
+
+    def test_google_sign_in_starts_oauth_with_post(self, client):
+        provider_settings = {
+            "google": {
+                "APP": {
+                    "client_id": "test-client-id",
+                    "secret": "test-client-secret",
+                    "key": "",
+                },
+                "SCOPE": ["profile", "email"],
+            }
+        }
+
+        with override_settings(SOCIALACCOUNT_PROVIDERS=provider_settings):
+            response = client.post("/accounts/google/login/")
+
+        assert response.status_code == 302
+        assert response.url.startswith("https://accounts.google.com/")
 
 
 class TestListAndTaskPages:

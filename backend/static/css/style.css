@@ -33,7 +33,7 @@ button, input { font: inherit; color: inherit; }
 .icon-btn { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; transition: var(--ease); }
 .icon-btn:hover { background: var(--brand-soft); color: var(--brand); }
 .icon-btn.del:hover { background: var(--danger-soft); color: var(--danger); }
-.link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--brand-dark); font-weight: 600; cursor: pointer; text-decoration: underline; }
+.link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--brand-dark); font-weight: 600; cursor: pointer; text-decoration: none; }
 .link .ico { width: 18px; height: 18px; }
 
 label { display: grid; gap: 6px; margin-bottom: 14px; font-size: .9rem; font-weight: 600; }
@@ -638,4 +638,63 @@ input[type=datetime-local] { width: 100%; min-height: 44px; padding: 0 12px; bor
     .profile-form-footer button {
         width: 100%;
     }
+}
+
+
+/* Google OAuth authentication */
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 22px 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: var(--line);
+}
+
+.google-sign-in {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 46px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    transition: border-color 160ms ease, background 160ms ease;
+}
+
+.google-sign-in:hover {
+    border-color: var(--brand);
+    background: var(--surface-soft, var(--surface));
+}
+
+.google-sign-in:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+}
+
+.google-icon {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+}
+
+/* Global link styling: no underlines anywhere in the application. */
+a,
+a:link,
+a:visited,
+a:hover,
+a:active,
+a:focus {
+    text-decoration: none !important;
 }

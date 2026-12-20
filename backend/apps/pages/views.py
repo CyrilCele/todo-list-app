@@ -1,5 +1,6 @@
 """Views for server-rendered application pages."""
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
@@ -93,14 +94,23 @@ def login_page(request):
 
     if request.method == "POST" and form.is_valid():
         user = form.user
-        login(request, user)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
 
         if not form.cleaned_data["remember_me"]:
             request.session.set_expiry(0)
 
         return redirect("dashboard")
 
-    return render(request, "accounts/login.html", {"form": form})
+    return render(
+        request,
+        "accounts/login.html",
+        {
+            "form": form,
+            "google_oauth_enabled": bool(
+                settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET
+            ),
+        },
+    )
 
 
 def register_page(request):
@@ -126,11 +136,20 @@ def register_page(request):
                 "An account with this email already exists.",
             )
         else:
-            login(request, user)
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, "Your account has been created.")
             return redirect("dashboard")
 
-    return render(request, "accounts/register.html", {"form": form})
+    return render(
+        request,
+        "accounts/register.html",
+        {
+            "form": form,
+            "google_oauth_enabled": bool(
+                settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET
+            ),
+        },
+    )
 
 
 @login_required

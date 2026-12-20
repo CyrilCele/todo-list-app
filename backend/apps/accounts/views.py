@@ -19,7 +19,8 @@ from .serializers import (
 User = get_user_model()
 
 DUPLICATE_EMAIL_MESSAGE = "An account with this email already exists."
-BAD_CREDENTIALS_MESSAGE = "Incorrect email or password."
+UNKNOWN_EMAIL_MESSAGE = "No account exists with this email address."
+INCORRECT_PASSWORD_MESSAGE = "Incorrect password. Please try again."
 
 
 # DRF's SessionAuthentication only checks CSRF for requests that are already signed in,
@@ -52,7 +53,7 @@ class RegisterView(APIView):
                 {"error": DUPLICATE_EMAIL_MESSAGE}, status=status.HTTP_409_CONFLICT
             )
 
-        login(request, user)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return Response(
             {"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED
         )
@@ -71,20 +72,27 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # Email is already trimmed and lowercased by the serializer. authenticate()
-        # also rejects inactive users. Unknown email and wrong password give the
-        # same response so the API does not reveal which emails are registered.
+        # Email is already trimmed and lowercased by the serializer.
+        email = serializer.validated_data["email"]
+        if not User.objects.filter(email__iexact=email).exists():
+            return Response(
+                {"error": UNKNOWN_EMAIL_MESSAGE}, status=status.HTTP_401_UNAUTHORIZED
+            )
+
         user = authenticate(
             request,
-            email=serializer.validated_data["email"],
+            email=email,
             password=serializer.validated_data["password"],
         )
         if user is None:
             return Response(
-                {"error": BAD_CREDENTIALS_MESSAGE}, status=status.HTTP_401_UNAUTHORIZED
+                {"error": INCORRECT_PASSWORD_MESSAGE},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        login(request, user)  # also rotates the session key and the CSRF token
+        login(
+            request, user, backend="django.contrib.auth.backends.ModelBackend"
+        )  # also rotates the session key and the CSRF token
         return Response({"user": UserSerializer(user).data})
 
 
