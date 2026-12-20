@@ -6,43 +6,102 @@
 <section class="page-head">
     <div>
         <h1>Settings</h1>
-        <p class="muted">Manage your account and notification preferences.</p>
+        <p class="muted">Manage your profile and notification preferences.</p>
     </div>
 </section>
 
-<section class="card settings-card" aria-labelledby="account-heading">
-    <div>
-        <h2 id="account-heading">Account</h2>
-        <p class="muted">Your account details.</p>
+<section class="card settings-card profile-card" aria-labelledby="account-heading">
+    <div class="settings-section-heading">
+        <div class="settings-section-icon" aria-hidden="true">01</div>
+        <div>
+            <h2 id="account-heading">Personal information</h2>
+            <p class="muted">Keep your account details up to date.</p>
+        </div>
     </div>
-    <div class="account-setting">
-        <span class="muted">Name</span>
-        <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>
-    </div>
-    <div class="account-setting">
-        <span class="muted">Email address</span>
-        <strong>{{ request.user.email }}</strong>
-    </div>
+
+    <form id="profile-form" class="profile-form">
+        <div class="profile-fields">
+            <div class="profile-field">
+                <label for="profile-first-name">First name</label>
+                <input
+                    id="profile-first-name"
+                    name="first_name"
+                    type="text"
+                    value="{{ request.user.first_name }}"
+                    maxlength="150"
+                    autocomplete="given-name"
+                    placeholder="Your first name"
+                    required
+                >
+            </div>
+            <div class="profile-field">
+                <label for="profile-last-name">Last name</label>
+                <input
+                    id="profile-last-name"
+                    name="last_name"
+                    type="text"
+                    value="{{ request.user.last_name }}"
+                    maxlength="150"
+                    autocomplete="family-name"
+                    placeholder="Your last name"
+                >
+            </div>
+        </div>
+
+        <div class="profile-field profile-email">
+            <label for="profile-email">Email address</label>
+            <input
+                id="profile-email"
+                type="email"
+                value="{{ request.user.email }}"
+                autocomplete="email"
+                readonly
+                aria-describedby="profile-email-help"
+            >
+            <p class="muted field-help" id="profile-email-help">
+                Your email address is used to sign in and cannot be changed here.
+            </p>
+        </div>
+
+        <div class="profile-form-footer">
+            <p class="notice" id="profile-message" role="status" aria-live="polite"></p>
+            <button class="btn" type="submit" id="profile-save">Save changes</button>
+        </div>
+    </form>
 </section>
 
-<section class="card settings-card" aria-labelledby="notifications-heading">
-    <div>
-        <h2 id="notifications-heading">Notifications</h2>
-        <p class="muted">Choose how you want to receive task reminders.</p>
+<section class="card settings-card notification-card" aria-labelledby="notifications-heading">
+    <div class="settings-section-heading">
+        <div class="settings-section-icon" aria-hidden="true">02</div>
+        <div>
+            <h2 id="notifications-heading">Notifications</h2>
+            <p class="muted">Choose how you want to receive task reminders.</p>
+        </div>
     </div>
 
-    <label class="check" for="settings-push">
-        <input id="settings-push" type="checkbox">
-        Enable browser push notifications
-    </label>
-    <p class="muted notification-help" id="push-support-message">
-        Push notifications require browser permission and a supported browser.
-    </p>
+    <div class="notification-option">
+        <div>
+            <label class="check" for="settings-push">
+                <input id="settings-push" type="checkbox">
+                Enable browser push notifications
+            </label>
+            <p class="muted notification-help" id="push-support-message">
+                Push notifications require browser permission and a supported browser.
+            </p>
+        </div>
+    </div>
 
-    <label class="check" for="settings-email">
-        <input id="settings-email" type="checkbox">
-        Enable email reminders
-    </label>
+    <div class="notification-option">
+        <div>
+            <label class="check" for="settings-email">
+                <input id="settings-email" type="checkbox">
+                Enable email reminders
+            </label>
+            <p class="muted notification-help">
+                Receive reminders about tasks that are due.
+            </p>
+        </div>
+    </div>
 
     <p class="notice" id="settings-message" role="status" aria-live="polite"></p>
 </section>

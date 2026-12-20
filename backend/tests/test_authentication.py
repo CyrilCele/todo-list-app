@@ -268,6 +268,8 @@ class TestMe:
             "user": {
                 "id": user.id,
                 "email": EMAIL,
+                "first_name": user.first_name,
+                "last_name": user.last_name,
                 "theme": "light",
                 "accent_color": "#0284c7",
                 "push_notifications_enabled": False,
@@ -287,9 +289,11 @@ class TestMe:
         response = api_client.patch(ME_URL, payload, format="json")
 
         assert response.status_code == 200
-        assert response.json()["user"] | {} == {
+        assert response.json()["user"] == {
             "id": user.id,
             "email": EMAIL,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
             **payload,
         }
 
@@ -302,6 +306,42 @@ class TestMe:
         refreshed = api_client.get(ME_URL)
         assert refreshed.status_code == 200
         assert refreshed.json()["user"] == response.json()["user"]
+
+    def test_patch_updates_and_persists_profile_names(self, api_client, user):
+        api_client.force_login(user)
+
+        response = api_client.patch(
+            ME_URL,
+            {"first_name": "  Jordan  ", "last_name": "  Lee  "},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        assert response.json()["user"]["first_name"] == "Jordan"
+        assert response.json()["user"]["last_name"] == "Lee"
+        assert response.json()["user"]["email"] == EMAIL
+
+        user.refresh_from_db()
+        assert user.first_name == "Jordan"
+        assert user.last_name == "Lee"
+        assert user.email == EMAIL
+
+    def test_patch_rejects_overlong_profile_names(self, api_client, user):
+        user.first_name = "Alex"
+        user.last_name = "Morgan"
+        user.save(update_fields=["first_name", "last_name"])
+        api_client.force_login(user)
+
+        response = api_client.patch(
+            ME_URL,
+            {"first_name": "A" * 151},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        user.refresh_from_db()
+        assert user.first_name == "Alex"
+        assert user.last_name == "Morgan"
 
     @pytest.mark.parametrize(
         "payload",
