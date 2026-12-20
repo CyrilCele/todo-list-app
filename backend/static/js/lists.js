@@ -19,6 +19,8 @@
     let draggedCard = null;
     let rearranging = false;
     let saving = false;
+    let listDialogTrigger = null;
+    let deleteDialogTrigger = null;
 
     function showFeedback(message, isError = false) {
         if (!feedback) return;
@@ -32,7 +34,8 @@
         return grid ? [...grid.querySelectorAll(".list-card")] : [];
     }
 
-    function openListDialog(listId = null, currentName = "") {
+    function openListDialog(listId = null, currentName = "", trigger = null) {
+        listDialogTrigger = trigger;
         editingListId = listId;
         form.reset();
         formMessage.textContent = "";
@@ -50,12 +53,23 @@
         formMessage.textContent = "";
     }
 
-    document.getElementById("create-list")?.addEventListener("click", () => {
-        openListDialog();
+    document.getElementById("create-list")?.addEventListener("click", (event) => {
+        openListDialog(null, "", event.currentTarget);
     });
 
-    document.getElementById("create-first-list")?.addEventListener("click", () => {
-        openListDialog();
+    document.getElementById("create-first-list")?.addEventListener("click", (event) => {
+        openListDialog(null, "", event.currentTarget);
+    });
+
+    listDialog?.addEventListener("close", () => {
+        listDialogTrigger?.focus();
+        listDialogTrigger = null;
+    });
+
+    deleteDialog?.addEventListener("close", () => {
+        deleteDialogTrigger?.focus();
+        deleteDialogTrigger = null;
+        deletingListId = null;
     });
 
     document.querySelector("[data-close-list-dialog]")?.addEventListener("click", closeListDialog);
@@ -108,12 +122,17 @@
 
     document.querySelectorAll("[data-list-action='rename']").forEach((button) => {
         button.addEventListener("click", () => {
-            openListDialog(button.dataset.listId, button.dataset.listName);
+            openListDialog(
+                button.dataset.listId,
+                button.dataset.listName,
+                button,
+            );
         });
     });
 
     document.querySelectorAll("[data-list-action='delete']").forEach((button) => {
         button.addEventListener("click", () => {
+            deleteDialogTrigger = button;
             deletingListId = button.dataset.listId;
             deleteMessage.textContent =
                 `Delete "${button.dataset.listName}" and all its tasks? This cannot be undone.`;

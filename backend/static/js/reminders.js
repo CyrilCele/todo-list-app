@@ -20,6 +20,7 @@
     const saveButton = document.getElementById("reminder-save");
 
     let activeTask = null;
+    let reminderTrigger = null;
     let reminderRequest = 0;
 
     function reminderUrl(task) {
@@ -63,6 +64,7 @@
         emailInput.checked = true;
 
         dialog.showModal();
+        dateInput.focus();
 
         try {
             const reminder = await api.get(reminderUrl(task));
@@ -93,7 +95,10 @@
         if (!button) return;
 
         const task = button.closest("[data-task-id]");
-        if (task) openReminder(task);
+        if (task) {
+            reminderTrigger = button;
+            openReminder(task);
+        }
     });
 
     dialog.querySelectorAll("[data-reminder-close]").forEach((button) => {
@@ -107,6 +112,8 @@
     dialog.addEventListener("close", () => {
         reminderRequest += 1;
         activeTask = null;
+        reminderTrigger?.focus();
+        reminderTrigger = null;
     });
 
     form.addEventListener("submit", async (event) => {
