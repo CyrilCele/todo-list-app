@@ -18,9 +18,14 @@ from .forms import LoginForm, RegistrationForm
 
 
 class HomeView(TemplateView):
-    """Display the public landing page."""
+    """Display the public landing page to signed-out visitors."""
 
     template_name = "pages/home.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect("dashboard")
+        return super().dispatch(request, *args, **kwargs)
 
 
 class DashboardView(LoginRequiredMixin, TemplateView):

@@ -43,12 +43,13 @@ class TestHomePage:
         assert response.status_code == 200
         assert "pages/home.html" in [template.name for template in response.templates]
 
-    def test_home_page_is_available_to_authenticated_users(self, client, user):
+    def test_authenticated_user_is_redirected_to_dashboard(self, client, user):
         client.force_login(user)
 
         response = client.get(reverse("home"))
 
-        assert response.status_code == 200
+        assert response.status_code == 302
+        assert response.url == reverse("dashboard")
 
 
 class TestDashboard:
