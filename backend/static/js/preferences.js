@@ -222,6 +222,45 @@
         const emailInput = document.getElementById("settings-email");
         if (pushInput) pushInput.checked = preferences.push_notifications_enabled;
         if (emailInput) emailInput.checked = preferences.email_reminders_enabled;
+
+        const firstNameInput = document.getElementById("profile-first-name");
+        const lastNameInput = document.getElementById("profile-last-name");
+        if (firstNameInput) firstNameInput.value = preferences.first_name || "";
+        if (lastNameInput) lastNameInput.value = preferences.last_name || "";
+    }
+
+    async function saveProfile(form, messageElement, saveButton) {
+        const firstNameInput = form.elements.first_name;
+        const lastNameInput = form.elements.last_name;
+        const requested = {
+            first_name: firstNameInput.value.trim(),
+            last_name: lastNameInput.value.trim(),
+        };
+
+        saveButton.disabled = true;
+        showMessage(messageElement, "");
+
+        try {
+            const response = await window.AppAPI.patch(
+                "/api/v1/auth/me/",
+                requested,
+            );
+            const updatedUser = response.user || response;
+
+            preferences = { ...preferences, ...updatedUser };
+            persistedPreferences = { ...persistedPreferences, ...updatedUser };
+            syncControls();
+
+            showMessage(messageElement, "Your profile has been saved.");
+        } catch (error) {
+            showMessage(
+                messageElement,
+                error.message || "Unable to save your profile. Please try again.",
+                true,
+            );
+        } finally {
+            saveButton.disabled = false;
+        }
     }
 
 
@@ -458,6 +497,17 @@
                     settingsMessage,
                 ),
             );
+
+            const profileForm = document.getElementById("profile-form");
+            const profileSaveButton = document.getElementById("profile-save");
+            const profileMessage = document.getElementById("profile-message");
+
+            profileForm?.addEventListener("submit", (event) => {
+                event.preventDefault();
+                if (profileForm.reportValidity()) {
+                    saveProfile(profileForm, profileMessage, profileSaveButton);
+                }
+            });
 
             document.getElementById("settings-push")?.addEventListener(
                 "change",

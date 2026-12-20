@@ -536,8 +536,12 @@ class TestPreferencesAndSettings:
 
         assert response.status_code == 200
         assert "app/settings.html" in [template.name for template in response.templates]
-        assert b"Alex Morgan" in response.content
+        assert b"profile-first-name" in response.content
+        assert b"profile-last-name" in response.content
+        assert b"Alex" in response.content
+        assert b"Morgan" in response.content
         assert b"owner@example.com" in response.content
+        assert b"readonly" in response.content
         assert b"settings-email" in response.content
         assert b"settings-push" in response.content
 

@@ -70,6 +70,8 @@ class UserPreferencesSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "email",
+            "first_name",
+            "last_name",
             "theme",
             "accent_color",
             "push_notifications_enabled",
