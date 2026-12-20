@@ -375,9 +375,21 @@ class TestRegistration:
 class TestGoogleAuthentication:
     @pytest.mark.parametrize("page_name", ["login", "register"])
     def test_google_sign_in_button_is_shown_when_configured(self, client, page_name):
+        provider_settings = {
+            "google": {
+                "APP": {
+                    "client_id": "test-client-id",
+                    "secret": "test-client-secret",
+                    "key": "",
+                },
+                "SCOPE": ["profile", "email"],
+            }
+        }
+
         with override_settings(
             GOOGLE_CLIENT_ID="test-client-id",
             GOOGLE_CLIENT_SECRET="test-client-secret",
+            SOCIALACCOUNT_PROVIDERS=provider_settings,
         ):
             response = client.get(reverse(page_name))
 
