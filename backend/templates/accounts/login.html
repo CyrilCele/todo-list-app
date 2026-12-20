@@ -39,10 +39,20 @@
                 <p class="form-msg" role="alert">{{ error }}</p>
             {% endfor %}
 
-            <label for="{{ form.password.id_for_label }}">
-                Password
+            <label for="{{ form.password.id_for_label }}">Password</label>
+            <span class="pw">
                 {{ form.password }}
-            </label>
+                <button
+                    type="button"
+                    class="icon-btn"
+                    data-password-toggle
+                    aria-controls="{{ form.password.id_for_label }}"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                >
+                    <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+                </button>
+            </span>
             {% for error in form.password.errors %}
                 <p class="form-msg" role="alert">{{ error }}</p>
             {% endfor %}

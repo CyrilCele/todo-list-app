@@ -32,10 +32,24 @@
             {% csrf_token %}
 
             {% for field in form %}
-                <label for="{{ field.id_for_label }}">
-                    {{ field.label }}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {% if field.field.widget.input_type == "password" %}
+                    <span class="pw">
+                        {{ field }}
+                        <button
+                            type="button"
+                            class="icon-btn"
+                            data-password-toggle
+                            aria-controls="{{ field.id_for_label }}"
+                            aria-label="Show password"
+                            aria-pressed="false"
+                        >
+                            <svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>
+                        </button>
+                    </span>
+                {% else %}
                     {{ field }}
-                </label>
+                {% endif %}
                 {% for error in field.errors %}
                     <p class="form-msg" role="alert">{{ error }}</p>
                 {% endfor %}
