@@ -428,3 +428,63 @@ input[type=datetime-local] { width: 100%; min-height: 44px; padding: 0 12px; bor
     outline-offset: 3px;
     scroll-margin-block: 2rem;
 }
+
+
+/* ============ MY LISTS CARD LAYOUT ============ */
+#list-grid {
+    align-items: stretch;
+    grid-auto-rows: 1fr;
+}
+
+#list-grid .list-card {
+    min-width: 0;
+    height: 100%;
+    align-content: start;
+}
+
+#list-grid .list-card header {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 40px 40px;
+    align-items: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+#list-grid .list-badge {
+    margin-right: 0;
+}
+
+#list-grid .list-open {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 0;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    text-overflow: clip;
+    line-height: 1.35;
+}
+
+#list-grid .list-card header .icon-btn {
+    width: 40px;
+    min-width: 40px;
+}
+
+#list-grid .meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+#list-grid .meta span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#list-grid .meta span:last-child {
+    text-align: right;
+}
