@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from .validators import validate_non_disposable_email
+
 User = get_user_model()
 
 REQUIRED_MESSAGE = "Email and password are required."
@@ -42,7 +44,12 @@ class RegisterSerializer(serializers.Serializer):
     )
 
     def validate_email(self, value):
-        return value.strip().lower()
+        email = value.strip().lower()
+        try:
+            validate_non_disposable_email(email)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+        return email
 
     def validate(self, attrs):
         user = User(email=attrs["email"])

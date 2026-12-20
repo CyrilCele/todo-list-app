@@ -13,6 +13,7 @@ from .views import (
     login_page,
     logout_page,
     register_page,
+    resend_verification_page,
 )
 
 urlpatterns = [
@@ -20,6 +21,7 @@ urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("login/", login_page, name="login"),
     path("register/", register_page, name="register"),
+    path("resend-verification/", resend_verification_page, name="resend_verification"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("tasks/", TaskCollectionView.as_view(), name="all_tasks"),
     path(

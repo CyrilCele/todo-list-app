@@ -1,17 +1,23 @@
 """Views for server-rendered application pages."""
 
+import hashlib
+
+from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
 
+from apps.accounts.email import send_signup_verification
 from apps.tasks.models import Task
 from apps.todo_lists.models import ToDoList
 
@@ -81,6 +87,50 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         return context
 
 
+def resend_verification_page(request):
+    """Resend email verification without revealing whether an account exists."""
+
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    if request.method == "POST":
+        client_ip = request.META.get("REMOTE_ADDR", "unknown")
+        ip_digest = hashlib.sha256(client_ip.encode()).hexdigest()
+        cache_key = f"email-resend:{ip_digest}"
+
+        if not cache.add(cache_key, 1, timeout=3600):
+            attempts = cache.incr(cache_key)
+            if attempts > 5:
+                return HttpResponse(
+                    "Too many verification requests. Please try again later.",
+                    status=429,
+                )
+
+        email = request.POST.get("email", "").strip().lower()
+
+        if email:
+            address = (
+                EmailAddress.objects.filter(
+                    email__iexact=email,
+                    verified=False,
+                    user__is_active=True,
+                )
+                .select_related("user")
+                .first()
+            )
+            if address:
+                address.send_confirmation(request, signup=True)
+
+        messages.success(
+            request,
+            "If an unverified account exists for that email address, "
+            "a new verification link has been sent.",
+        )
+        return redirect("resend_verification")
+
+    return render(request, "accounts/resend_verification.html")
+
+
 def login_page(request):
     """Authenticate users through the Django session framework."""
 
@@ -114,7 +164,7 @@ def login_page(request):
 
 
 def register_page(request):
-    """Register a new user and start an authenticated session."""
+    """Register a user and send an email address confirmation link."""
 
     if request.user.is_authenticated:
         return redirect("dashboard")
@@ -136,9 +186,13 @@ def register_page(request):
                 "An account with this email already exists.",
             )
         else:
-            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-            messages.success(request, "Your account has been created.")
-            return redirect("dashboard")
+            send_signup_verification(request, user)
+            messages.success(
+                request,
+                "Your account has been created. Check your email for a "
+                "verification link before signing in.",
+            )
+            return redirect("account_email_verification_sent")
 
     return render(
         request,

@@ -1,6 +1,7 @@
 """Tests for server-rendered application pages."""
 
 import pytest
+from allauth.account.models import EmailAddress
 from apps.tasks.models import Task
 from apps.todo_lists.models import ToDoList
 from django.contrib.auth import get_user_model
@@ -19,12 +20,19 @@ def client():
 
 @pytest.fixture
 def user():
-    return User.objects.create_user(
+    user = User.objects.create_user(
         email="owner@example.com",
         password="correct-horse-battery",
         first_name="Alex",
         last_name="Morgan",
     )
+    EmailAddress.objects.create(
+        user=user,
+        email=user.email,
+        primary=True,
+        verified=True,
+    )
+    return user
 
 
 @pytest.fixture
@@ -265,6 +273,24 @@ class TestLogin:
             response.content.decode()
         )
 
+    def test_unverified_email_cannot_sign_in(self, client):
+        User.objects.create_user(
+            email="unverified@example.com",
+            password="correct-horse-battery",
+        )
+
+        response = client.post(
+            reverse("login"),
+            {
+                "email": "unverified@example.com",
+                "password": "correct-horse-battery",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "_auth_user_id" not in client.session
+        assert "verify your email address" in response.content.decode().lower()
+
     def test_invalid_credentials_are_rejected(self, client, user):
         response = client.post(
             reverse("login"),
@@ -308,7 +334,7 @@ class TestRegistration:
             template.name for template in response.templates
         ]
 
-    def test_valid_registration_creates_user_and_signs_them_in(self, client):
+    def test_valid_registration_creates_unverified_user(self, client):
         response = client.post(
             reverse("register"),
             {
@@ -321,13 +347,14 @@ class TestRegistration:
         )
 
         assert response.status_code == 302
-        assert response.url == reverse("dashboard")
+        assert response.url == reverse("account_email_verification_sent")
 
         created_user = User.objects.get(email="jamie@example.com")
         assert created_user.first_name == "Jamie"
         assert created_user.last_name == "Smith"
         assert created_user.check_password("correct-horse-battery")
-        assert client.session["_auth_user_id"] == str(created_user.pk)
+        assert not EmailAddress.objects.get(user=created_user).verified
+        assert "_auth_user_id" not in client.session
 
     def test_duplicate_email_is_rejected_case_insensitively(self, client, user):
         response = client.post(

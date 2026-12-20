@@ -1,3 +1,4 @@
+from allauth.account.models import EmailAddress
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError
@@ -9,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from .email import send_signup_verification
 from .serializers import (
     LoginSerializer,
     RegisterSerializer,
@@ -28,7 +30,7 @@ INCORRECT_PASSWORD_MESSAGE = "Incorrect password. Please try again."
 # opt in to Django's CSRF protection explicitly (section 6.3).
 @method_decorator(csrf_protect, name="dispatch")
 class RegisterView(APIView):
-    """POST /api/v1/auth/register/ - create an account and sign the new user in."""
+    """POST /api/v1/auth/register/ - create an account and send verification email."""
 
     authentication_classes = ()
     permission_classes = (AllowAny,)
@@ -53,9 +55,15 @@ class RegisterView(APIView):
                 {"error": DUPLICATE_EMAIL_MESSAGE}, status=status.HTTP_409_CONFLICT
             )
 
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        send_signup_verification(request._request, user)
         return Response(
-            {"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED
+            {
+                "message": (
+                    "Account created. Check your email for a verification link "
+                    "before signing in."
+                )
+            },
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -88,6 +96,21 @@ class LoginView(APIView):
             return Response(
                 {"error": INCORRECT_PASSWORD_MESSAGE},
                 status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if not EmailAddress.objects.filter(
+            user=user,
+            email__iexact=email,
+            verified=True,
+        ).exists():
+            return Response(
+                {
+                    "error": (
+                        "Please verify your email address before signing in. "
+                        "Check your inbox for the confirmation link."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         login(

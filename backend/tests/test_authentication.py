@@ -1,6 +1,9 @@
 import pytest
+from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
@@ -46,7 +49,9 @@ def csrf_client():
 
 @pytest.fixture
 def user():
-    return User.objects.create_user(email=EMAIL, password=PASSWORD)
+    user = User.objects.create_user(email=EMAIL, password=PASSWORD)
+    EmailAddress.objects.create(user=user, email=EMAIL, primary=True, verified=True)
+    return user
 
 
 def csrf_headers(client):
@@ -57,7 +62,8 @@ def csrf_headers(client):
 
 
 class TestRegistration:
-    def test_register_creates_user_and_signs_them_in(self, api_client):
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_register_creates_unverified_user_without_signing_them_in(self, api_client):
         response = api_client.post(
             REGISTER_URL,
             {"email": "  Zee@Example.COM ", "password": PASSWORD},
@@ -67,9 +73,19 @@ class TestRegistration:
         assert response.status_code == 201
         user = User.objects.get()
         assert user.email == EMAIL
-        assert response.json() == {"user": {"id": user.id, "email": EMAIL}}
-        # Signed in straight away (AUTH-01 / AUTH-04)
-        assert api_client.get(ME_URL).json()["authenticated"] is True
+        assert response.json() == {
+            "message": (
+                "Account created. Check your email for a verification link "
+                "before signing in."
+            )
+        }
+        address = EmailAddress.objects.get(user=user)
+        assert address.email == EMAIL
+        assert address.verified is False
+        assert len(mail.outbox) == 1
+        assert EMAIL in mail.outbox[0].to
+        assert "confirm" in mail.outbox[0].subject.lower()
+        assert api_client.get(ME_URL).json() == {"authenticated": False}
 
     def test_password_is_hashed(self, api_client):
         api_client.post(
@@ -154,6 +170,17 @@ class TestLogin:
         # Same client = same session cookie, like a page refresh (AUTH-04)
         for _ in range(2):
             assert api_client.get(ME_URL).json()["authenticated"] is True
+
+    def test_unverified_email_cannot_sign_in(self, api_client):
+        User.objects.create_user(email=EMAIL, password=PASSWORD)
+
+        response = api_client.post(
+            LOGIN_URL, {"email": EMAIL, "password": PASSWORD}, format="json"
+        )
+
+        assert response.status_code == 403
+        assert "verify your email address" in response.json()["error"].lower()
+        assert api_client.get(ME_URL).json() == {"authenticated": False}
 
     def test_email_matching_is_case_insensitive(self, api_client, user):
         response = api_client.post(
@@ -431,13 +458,22 @@ class TestCsrf:
         assert response.status_code == 403
 
     def test_full_flow_with_valid_tokens(self, csrf_client):
-        """Register -> logout -> login, reading the cookie fresh each time like client.js."""
+        """Register, verify, log in, log out, and log in again with fresh CSRF tokens."""
         payload = {"email": EMAIL, "password": PASSWORD}
 
         register = csrf_client.post(
             REGISTER_URL, payload, format="json", **csrf_headers(csrf_client)
         )
         assert register.status_code == 201
+
+        registered_user = User.objects.get(email=EMAIL)
+        EmailAddress.objects.filter(user=registered_user).update(verified=True)
+
+        first_login = csrf_client.post(
+            LOGIN_URL, payload, format="json", **csrf_headers(csrf_client)
+        )
+        assert first_login.status_code == 200
+        assert csrf_client.get(ME_URL).json()["authenticated"] is True
 
         logout = csrf_client.post(LOGOUT_URL, **csrf_headers(csrf_client))
         assert logout.status_code == 200
