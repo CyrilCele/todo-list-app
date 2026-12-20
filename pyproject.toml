@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "django>=5.2,<6.0",
+    "django-allauth[socialaccount]>=65.23.2,<66",
     "django-environ>=0.14.0",
     "djangorestframework>=3.16,<4.0",
     "pywebpush>=2.5,<3",

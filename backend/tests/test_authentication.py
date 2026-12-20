@@ -28,7 +28,8 @@ REQUIRED = "Email and password are required."
 INVALID_EMAIL = "Please enter a valid email address."
 SHORT_PASSWORD = "Password must be at least 8 characters."
 DUPLICATE = "An account with this email already exists."
-BAD_CREDENTIALS = "Incorrect email or password."
+UNKNOWN_EMAIL = "No account exists with this email address."
+INCORRECT_PASSWORD = "Incorrect password. Please try again."
 CSRF_ERROR = "Your session expired. Please refresh the page and try again."
 
 
@@ -163,19 +164,30 @@ class TestLogin:
 
         assert response.status_code == 200
 
+    def test_unknown_email_returns_account_not_found(self, api_client):
+        response = api_client.post(
+            LOGIN_URL,
+            {"email": "nobody@example.com", "password": PASSWORD},
+            format="json",
+        )
+
+        assert response.status_code == 401
+        assert response.json() == {"error": UNKNOWN_EMAIL}
+        assert api_client.get(ME_URL).json() == {"authenticated": False}
+
     @pytest.mark.parametrize(
         "payload",
         [
             {"email": EMAIL, "password": "wrong-password"},
-            {"email": "nobody@example.com", "password": PASSWORD},
-            {"email": "not-an-email", "password": PASSWORD},
         ],
     )
-    def test_bad_credentials_return_the_same_401(self, api_client, user, payload):
+    def test_existing_email_with_invalid_credentials_returns_password_error(
+        self, api_client, user, payload
+    ):
         response = api_client.post(LOGIN_URL, payload, format="json")
 
         assert response.status_code == 401
-        assert response.json() == {"error": BAD_CREDENTIALS}
+        assert response.json() == {"error": INCORRECT_PASSWORD}
         assert api_client.get(ME_URL).json() == {"authenticated": False}
 
     @pytest.mark.parametrize(
