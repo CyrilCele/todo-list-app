@@ -205,6 +205,17 @@ Open:
 
 Stop the development server with `Ctrl+C`.
 
+### Public demo account
+
+Use the following demo account to explore the application:
+
+| Field | Demo credential |
+|---|---|
+| Email | `nkululeko.cele@gmail.com` |
+| Password | `SecurePassword123!` |
+
+This account is intended for demonstration and testing only. The credentials are public and may be used by anyone. Do not store personal or sensitive information in this account.
+
 ## 7. Testing
 
 The backend test suite is located in `backend/tests/`.
